@@ -1,0 +1,1324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="TrailCast">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f3ecdc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151a13" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* TrailCast trail library. Uses the app's color tokens when present, with fallbacks. */
+.tl { --tl-card: var(--card, #fdfaf3); --tl-line: var(--line, #e2d8c2); --tl-ink: var(--ink, #2b3326);
+  --tl-muted: var(--muted, #5d6553); --tl-green: var(--green, #4f7a43); --tl-green-dark: var(--green-dark, #33552c);
+  --tl-sage: var(--sage, #dfe8d2); --tl-radius: var(--radius, 18px); --tl-star: #d99a1c; }
+.tl-card { background: var(--tl-card); border: 1px solid var(--tl-line); border-radius: var(--tl-radius);
+  box-shadow: var(--shadow, 0 1px 2px rgba(60,50,30,.06), 0 4px 14px rgba(60,50,30,.07)); padding: 14px 16px; margin: 0 0 14px; }
+.tl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+.tl h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--tl-muted); }
+.tl h3 { margin: 14px 0 2px; font-size: 13px; font-weight: 700; color: var(--tl-muted); }
+.tl ul { margin: 0; padding: 0; list-style: none; }
+.tl li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--tl-line); min-height: 56px; }
+.tl li:first-child { border-top: 0; }
+.tl button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.tl-add, .tl-close, .tl-pick, .tl-save { border: 0; border-radius: 99px; padding: 8px 14px; font-weight: 700; font-size: 14px;
+  background: var(--tl-sage); color: var(--tl-green-dark); white-space: nowrap; }
+.tl-save { background: var(--tl-green); color: #fff; padding: 11px 18px; font-size: 16px; width: 100%; margin-top: 4px; }
+.tl-add:active, .tl-close:active, .tl-pick:active, .tl-save:active, .tl-star:active { transform: scale(.94); }
+
+.tl-open { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name rating" "meta rating";
+  align-items: center; column-gap: 10px; padding: 10px 0; border: 0; background: none; text-align: left; }
+.tl-info { flex: 1; min-width: 0; padding: 9px 0; }
+.tl-name { grid-area: name; display: block; font-weight: 700; font-size: 16px; line-height: 1.3; color: var(--tl-ink); }
+.tl-meta { grid-area: meta; display: block; font-size: 13px; color: var(--tl-muted); }
+.tl-rating { grid-area: rating; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.tl-score { font-size: 20px; font-weight: 800; line-height: 1; color: var(--tl-green-dark); }
+.tl-score small { font-size: 12px; font-weight: 700; color: var(--tl-muted); }
+.tl-tag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--tl-green-dark);
+  background: var(--tl-sage); border-radius: 6px; padding: 1px 6px; vertical-align: 2px; }
+
+/* Safety badge: same levels as the app's safety card. */
+.tl-badge { display: inline-block; max-width: 9.5em; padding: 3px 8px; border-radius: 8px; font-size: 11px; font-weight: 800;
+  letter-spacing: .03em; line-height: 1.25; text-align: center; background: var(--tl-sage); color: var(--sage-ink, #2f4a28); }
+.tl-badge.tl-warn { background: var(--amber-bg, #fdf0cf); color: var(--amber-ink, #5c3d00); box-shadow: inset 0 0 0 1.5px var(--amber, #e8a317); }
+.tl-badge.tl-elevated { background: #fbdcb8; color: #5a2a00; box-shadow: inset 0 0 0 1.5px #d9660f; }
+.tl-badge.tl-danger { background: var(--red, #b3261e); color: #fff; }
+.tl-badge.tl-unknown { background: #e9e5da; color: var(--tl-ink); }
+.tl-badge.tl-loading { background: none; color: var(--tl-muted); font-weight: 600; }
+
+.tl-star { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--tl-muted); }
+.tl-star[aria-pressed="true"] { color: var(--tl-star); }
+.tl-star svg { width: 24px; height: 24px; }
+
+.tl-q { width: 100%; padding: 11px 14px; font: inherit; font-size: 16px; color: var(--tl-ink); background: #fff;
+  border: 1.5px solid var(--tl-line); border-radius: 12px; -webkit-appearance: none; appearance: none; }
+.tl-q:focus, .tl-form input:focus { outline: 3px solid rgba(79,122,67,.35); border-color: var(--tl-green); }
+.tl-chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 6px; margin: 0 -16px; padding-left: 16px; padding-right: 16px;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tl-chips::-webkit-scrollbar { display: none; }
+.tl-chip { flex: none; border: 1.5px solid var(--tl-line); background: #fff; border-radius: 99px; padding: 6px 12px; font-size: 14px; font-weight: 600; color: var(--tl-muted); }
+.tl-chip[aria-pressed="true"] { background: var(--tl-green); border-color: var(--tl-green); color: #fff; }
+.tl-results { max-height: 52vh; overflow-y: auto; }
+.tl-empty { color: var(--tl-muted); font-size: 14px; padding: 12px 0; }
+.tl-hint { margin: 6px 0 0; font-size: 13px; color: var(--tl-muted); }
+
+.tl li.tl-form { display: block; padding: 4px 0 12px; }
+.tl-form form { display: grid; gap: 8px; }
+.tl-form label { display: block; font-size: 13px; font-weight: 600; color: var(--tl-muted); }
+.tl-form input { display: block; width: 100%; margin-top: 3px; padding: 9px 12px; font: inherit; font-size: 16px; color: var(--tl-ink);
+  background: #fff; border: 1.5px solid var(--tl-line); border-radius: 10px; }
+.tl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+</style>
+<title>TrailCast</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f3ecdc; --card: #fdfaf3; --card-2: #f7f1e4; --line: #e2d8c2;
+    --ink: #232b1f; --muted: #5d6553; --soft: #8a8f7f;
+    --green: #4f7a43; --green-dark: #33552c; --sage: #dfe8d2; --sage-ink: #2f4a28;
+    --red: #b3261e; --red-bg: #fbe4e1; --red-ink: #4a0f0b;
+    --amber: #e8a317; --amber-bg: #fdf0cf; --amber-ink: #5c3d00;
+    --orange: #d9660f; --orange-bg: #fbdcb8; --orange-ink: #5a2a00;
+    --grey: #8a8470; --grey-bg: #e9e5da;
+    --radius: 20px; --shadow: 0 1px 2px rgba(60,50,30,.06), 0 6px 20px rgba(60,50,30,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151a13; --card: #1e251b; --card-2: #262e22; --line: #33402d;
+      --ink: #eef0e6; --muted: #b3baa6; --soft: #828a76;
+      --green: #7fae6e; --green-dark: #a6cf92; --sage: #253a20; --sage-ink: #cfe6c2;
+      --red: #e0473d; --red-bg: #3a1714; --red-ink: #ffd9d4;
+      --amber: #f0b43a; --amber-bg: #3a2e10; --amber-ink: #ffe5a8;
+      --orange: #f08a3a; --orange-bg: #3d2410; --orange-ink: #ffd5b0;
+      --grey: #9a9480; --grey-bg: #2c2c25;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.25);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto;
+    padding: calc(12px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); }
+  a { color: var(--green-dark); font-weight: 600; }
+  button { font: inherit; color: inherit; }
+
+  header { display: flex; align-items: center; gap: 12px; margin: 4px 2px 14px; }
+  header .logo { width: 44px; height: 44px; flex: none; border-radius: 12px; box-shadow: var(--shadow); }
+  h1 { margin: 0; font-size: 26px; line-height: 1.1; letter-spacing: -.02em; color: var(--green-dark); }
+  .tag { margin: 1px 0 0; font-size: 13px; color: var(--muted); }
+  .icon-btn { flex: none; width: 44px; height: 44px; border-radius: 12px; font-size: 19px; cursor: pointer;
+    background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); display: grid; place-items: center; }
+  .icon-btn:active { transform: scale(.94); }
+  .icon-btn svg { width: 22px; height: 22px; stroke: var(--ink); }
+  header .spacer { margin-left: auto; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 16px; margin: 0 0 14px; }
+  h2 { margin: 0 0 10px; font-size: 12px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+
+  /* Trail bar */
+  .trailbar { display: flex; align-items: center; gap: 12px; cursor: pointer; text-align: left; width: 100%; }
+  .trailbar .t-name { font-size: 20px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }
+  .trailbar .t-meta { font-size: 14px; color: var(--muted); }
+  .trailbar .chev { margin-left: auto; flex: none; font-weight: 700; color: var(--green-dark); font-size: 14px;
+    padding: 8px 12px; border-radius: 99px; background: var(--sage); white-space: nowrap; }
+
+  /* Day strip */
+  .days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(74px, 1fr); gap: 8px;
+    overflow-x: auto; scrollbar-width: none; margin: 0 -16px 14px; padding: 2px 16px 4px; scroll-snap-type: x proximity; }
+  .days::-webkit-scrollbar { display: none; }
+  .day { scroll-snap-align: start; border: 1.5px solid var(--line); background: var(--card); border-radius: 16px;
+    padding: 8px 6px 9px; cursor: pointer; text-align: center; box-shadow: var(--shadow); }
+  .day[aria-pressed="true"] { border-color: var(--green); outline: 3px solid color-mix(in srgb, var(--green) 30%, transparent); }
+  .day .dw { display: block; font-size: 12px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .day .dd { display: block; font-size: 13px; color: var(--soft); }
+  .day .dot { display: block; height: 6px; border-radius: 99px; margin: 6px 6px 5px; background: var(--green); }
+  .day .ds { display: block; font-size: 20px; font-weight: 800; line-height: 1.1; }
+  .day .dl { display: block; font-size: 11px; font-weight: 650; color: var(--muted); }
+  .day.danger .dot { background: var(--red); } .day.elevated .dot { background: var(--orange); }
+  .day.warn .dot { background: var(--amber); } .day.unknown .dot { background: var(--grey); }
+  .day.loading .dot { background: var(--line); }
+
+  /* Layout */
+  .grid { display: grid; gap: 0 14px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 860px) { .grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; } }
+
+  /* Messages */
+  .msg { background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius);
+    padding: 18px 16px; margin: 0 0 14px; color: var(--muted); font-weight: 500; }
+
+  /* Safety hero */
+  .safety { border: 0; padding: 18px 18px 16px; position: relative; overflow: hidden; }
+  .safety .kicker { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .85; }
+  .safety .label { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; font-size: 30px; line-height: 1.1; font-weight: 850; letter-spacing: -.015em; }
+  .safety .label svg { width: 34px; height: 34px; flex: none; }
+  .safety ul { margin: 0; padding: 0; list-style: none; }
+  .safety li { position: relative; padding-left: 18px; margin: 4px 0; font-weight: 550; }
+  .safety li::before { content: ""; position: absolute; left: 3px; top: .62em; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .7; }
+  .safety .fine { margin: 10px 0 0; font-size: 13px; opacity: .85; }
+  .safety.ok { background: var(--sage); color: var(--sage-ink); }
+  .safety.warn { background: var(--amber-bg); color: var(--amber-ink); box-shadow: inset 6px 0 0 var(--amber), var(--shadow); }
+  .safety.elevated { background: var(--orange-bg); color: var(--orange-ink); box-shadow: inset 6px 0 0 var(--orange), var(--shadow); }
+  .safety.unknown { background: var(--grey-bg); color: var(--ink); box-shadow: inset 6px 0 0 var(--grey), var(--shadow); }
+  .safety.danger { background: var(--red); color: #fff; }
+
+  .avy { margin-top: 14px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+  .avy .q { font-weight: 700; font-size: 14px; margin: 0 0 2px; }
+  .avy small { display: block; font-size: 13px; opacity: .85; margin-bottom: 8px; }
+  .avy a { color: inherit; }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .seg button { padding: 9px 4px; border-radius: 12px; border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent);
+    background: color-mix(in srgb, var(--card) 70%, transparent); color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer; line-height: 1.2; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }
+  .safety.danger .seg button { color: #fff; background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.4); }
+  .safety.danger .seg button[aria-pressed="true"] { background: #fff; color: var(--red); }
+
+  .alert { background: var(--red-bg); border: 2px solid var(--red); color: var(--red-ink); }
+  .alert b:first-child { color: var(--red); }
+  .alert a { color: inherit; }
+
+  /* Score */
+  .score-row { display: flex; align-items: center; gap: 18px; }
+  .ring { --p: 0; flex: none; width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center;
+    background: conic-gradient(var(--ring, var(--green)) calc(var(--p) * 1%), var(--card-2) 0); }
+  .ring > div { width: 82px; height: 82px; border-radius: 50%; background: var(--card); display: grid; place-items: center; text-align: center; }
+  .ring b { font-size: 36px; line-height: 1; font-weight: 850; letter-spacing: -.03em; }
+  .ring small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .score-why { margin: 0; font-size: 14px; color: var(--muted); }
+  .score-why b { color: var(--ink); }
+  .cap { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--card-2); font-size: 13px; font-weight: 600; }
+
+  /* Hourly */
+  .hours { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(46px, 1fr); gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .hours::-webkit-scrollbar { display: none; }
+  .hr { text-align: center; font-size: 12px; color: var(--muted); }
+  .hr .ic { font-size: 18px; line-height: 1.6; }
+  .hr .tp { font-size: 15px; font-weight: 750; color: var(--ink); }
+  .hr .bar { height: 34px; display: flex; align-items: flex-end; justify-content: center; margin: 4px 0 2px; }
+  .hr .bar span { width: 12px; border-radius: 4px 4px 0 0; background: #6b9bd1; min-height: 2px; }
+  .hr.storm .ic { filter: drop-shadow(0 0 4px var(--red)); }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: var(--card-2); border-radius: 14px; padding: 10px 12px; }
+  .stat.wide { grid-column: 1 / -1; }
+  .stat.key { background: var(--sage); }
+  .stat .k { display: block; font-size: 11.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .stat .v { display: block; font-size: 21px; font-weight: 800; line-height: 1.25; }
+  .stat .n { display: block; font-size: 13px; color: var(--muted); }
+  .stat.warn { background: var(--amber-bg); box-shadow: inset 0 0 0 2px var(--amber); }
+  .stat.warn .v, .stat.warn .k, .stat.warn .n { color: var(--amber-ink); }
+  .stat .v.vmsg { font-size: 15px; font-weight: 500; }
+
+  /* Pack */
+  .pack { margin: 0; padding: 0; list-style: none; }
+  .pack li { border-top: 1px solid var(--line); }
+  .pack li:first-child { border-top: 0; }
+  .pack button { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 10px 0; border: 0; background: none;
+    text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pack button::before { content: ""; flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 2px;
+    border-radius: 6px; border: 2px solid var(--green); background: var(--card); transition: transform .15s; }
+  .pack button:active::before { transform: scale(.8); }
+  .pack button[aria-pressed="true"] { color: var(--muted); text-decoration: line-through; }
+  .pack button[aria-pressed="true"]::before { content: "\2713"; background: var(--green); color: #fff; font-size: 14px; font-weight: 800; }
+
+  /* Trail sheet */
+  dialog#sheet { width: min(640px, 100%); max-width: 100%; max-height: 92vh; margin: auto auto 0; padding: 0; border: 0;
+    border-radius: 24px 24px 0 0; background: var(--bg); color: var(--ink); box-shadow: 0 -10px 40px rgba(0,0,0,.25); }
+  @media (min-width: 700px) { dialog#sheet { margin: auto; border-radius: 24px; max-height: 85vh; } }
+  dialog#sheet::backdrop { background: rgba(20,24,16,.45); }
+  .sheet-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; background: var(--bg); }
+  .sheet-head h3 { margin: 0; font-size: 20px; }
+  .sheet-head .icon-btn { margin-left: auto; width: 38px; height: 38px; }
+  .sheet-body { padding: 0 16px calc(20px + env(safe-area-inset-bottom)); overflow: auto; }
+  .tlist { list-style: none; margin: 0; padding: 0; }
+  .tlist button { display: block; width: 100%; text-align: left; padding: 12px 14px; margin: 0 0 8px; border-radius: 14px;
+    border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  .tlist b { display: block; } .tlist span { font-size: 13px; color: var(--muted); }
+
+  footer { font-size: 13px; color: var(--muted); padding: 4px 4px 0; }
+  footer b { color: var(--ink); }
+  @media (min-width: 600px) { .wrap { padding-top: 26px; } h1 { font-size: 30px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+    <rect width="64" height="64" rx="14" fill="#f3ecdc"/>
+    <circle cx="44" cy="20" r="7" fill="#e8b04a"/>
+    <path d="M26 52 L42 30 L64 52 Z" fill="#8fb07a"/>
+    <path d="M0 52 L22 22 L44 52 Z" fill="#4f7a43"/>
+    <path d="M22 22 L16.5 29.5 L21 28 L24.5 30.5 L27.5 28.8 Z" fill="#fdfaf3"/>
+    <path d="M0 51.5 H64 V64 H0 Z" fill="#33552c"/>
+    <path d="M30 64 C34 58 26 56 32 52" fill="none" stroke="#e8b04a" stroke-width="1.6" stroke-dasharray="2 1.6"/>
+  </svg>
+  <div>
+    <h1>TrailCast</h1>
+    <p class="tag" id="tag">Safety first, then your kind of day</p>
+  </div>
+  <span class="spacer"></span>
+  <button type="button" class="icon-btn" id="prefs" aria-label="Your preferences" title="Your preferences">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+  </button>
+  <button type="button" class="icon-btn" id="mute"></button>
+</header>
+
+<section class="card">
+  <button type="button" class="trailbar" id="pick" style="border:0;background:none;padding:0">
+    <div><div class="t-name" id="t-name">Pick a trail</div><div class="t-meta" id="t-meta"></div></div>
+    <span class="chev">Change ▾</span>
+  </button>
+</section>
+
+<div class="days" id="days" role="group" aria-label="Choose a day"></div>
+
+<div id="out" class="msg">Loading forecast…</div>
+
+<footer><p>Weather: <a href="https://open-meteo.com/">Open-Meteo</a> model forecast at the trail's high point. Trail distance and climb: AllTrails.
+The safety rating only knows the forecast, daylight and your avalanche answer, and it always outranks the score.
+<b>It cannot say a hike is safe.</b> Check trail reports and tell someone your plan.</p></footer>
+</div>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-head"><h3 id="sheet-title">Trails</h3>
+    <button type="button" class="icon-btn" id="sheet-close" aria-label="Close">✕</button></div>
+  <div class="sheet-body" id="sheet-body"></div>
+</dialog>
+
+<script>
+/* TrailCast preferences: first-run quiz + personal weather score.
+   Self-contained: injects its own CSS, stores answers in localStorage.
+   API (window.TrailPrefs):
+     init(onReady)        show the quiz on first launch, then onReady(prefs); runs onReady at once if already answered
+     open()               re-take the quiz
+     onChange(cb)         cb(prefs) after every save
+     get()                saved prefs, or null: {temp[], wind, rain, views, snow, crowds, time, pace (min per unit), avyTrained}
+     hours()              {from, to} hours of the day to summarise
+     summary()            short text, e.g. "Mild 10–18°C · breeze OK · dry only"
+     score(w, date)       personal 0–10 {value, why[]}; w = {high, low, rain, newSnow, gust, cloud}
+     overall(personal, safetyCss)  safety caps the score: {value, cap, capped, note}
+   Safety always wins: overall() can only lower a score, never raise it. */
+(function () {
+  const KEY = "trailcast.prefs.v1";
+
+  const TEMPS = [
+    { id: "cold", icon: "❄️", label: "Crisp", hint: "below 0°C", lo: -8, hi: 0 },
+    { id: "cool", icon: "🧥", label: "Cool", hint: "0 to 10°C", lo: 0, hi: 10 },
+    { id: "mild", icon: "🌤️", label: "Mild", hint: "10 to 18°C", lo: 10, hi: 18 },
+    { id: "warm", icon: "☀️", label: "Warm", hint: "18 to 25°C", lo: 18, hi: 25 },
+    { id: "hot", icon: "🔥", label: "Hot", hint: "25°C and up", lo: 25, hi: 32 }
+  ];
+
+  const QUESTIONS = [
+    { key: "temp", multi: true, title: "What temperature feels best on the trail?",
+      sub: "Pick one or more. We use the temperature up high, near the summit.", options: TEMPS },
+    { key: "wind", title: "How do you feel about wind?", sub: "Gusts are measured near the summit.", options: [
+      { id: 25, icon: "🍃", label: "Calm only", hint: "gusts under 25 km/h" },
+      { id: 40, icon: "🌬️", label: "A breeze is fine", hint: "up to 40 km/h" },
+      { id: 60, icon: "💨", label: "Wind doesn't bother me", hint: "up to 60 km/h" }] },
+    { key: "rain", title: "And rain?", sub: "Total rain or wet snow over your hiking hours.", options: [
+      { id: 0.5, icon: "🌞", label: "Dry only", hint: "no rain" },
+      { id: 3, icon: "🌦️", label: "A light shower is OK", hint: "up to 3 mm" },
+      { id: 10, icon: "🌧️", label: "Rain doesn't stop me", hint: "up to 10 mm" }] },
+    { key: "views", title: "How much do views matter?", sub: "Clouds can hide the summit view.", options: [
+      { id: 2, icon: "🏔️", label: "Views are the point", hint: "clear skies matter a lot" },
+      { id: 1, icon: "⛅", label: "Nice to have", hint: "some cloud is fine" },
+      { id: 0, icon: "🌫️", label: "I'm here for the walk", hint: "cloud doesn't matter" }] },
+    { key: "snow", title: "Snow on the trail?", sub: "This changes your score only. Snow safety is always checked separately.", options: [
+      { id: "avoid", icon: "🥾", label: "Avoid snow", hint: "dry trails please" },
+      { id: "ok", icon: "🌨️", label: "A little is fun", hint: "light fresh snow is fine" },
+      { id: "love", icon: "⛄", label: "Snow days are the best", hint: "fresh snow is a bonus" }] },
+    { key: "crowds", title: "Busy trails or quiet ones?", sub: "We guess crowds from the day of the week.", options: [
+      { id: "quiet", icon: "🤫", label: "Quiet, please", hint: "weekends score a bit lower" },
+      { id: "any", icon: "👋", label: "I don't mind people", hint: "no change" }] },
+    { key: "time", title: "When do you like to be out?", sub: "We rate the weather for these hours.", options: [
+      { id: "early", icon: "🌅", label: "Early start", hint: "6 am to 1 pm", from: 6, to: 13 },
+      { id: "midday", icon: "🕛", label: "Middle of the day", hint: "9 am to 4 pm", from: 9, to: 16 },
+      { id: "late", icon: "🌇", label: "Afternoon", hint: "noon to 6 pm", from: 12, to: 18 },
+      { id: "any", icon: "🕗", label: "Flexible", hint: "8 am to 5 pm", from: 8, to: 17 }] },
+    { key: "pace", title: "How fast do you usually hike?", sub: "Used to estimate your time and latest safe start.", options: [
+      { id: 17, icon: "🐢", label: "Relaxed", hint: "lots of breaks and photos" },
+      { id: 13, icon: "🚶", label: "Steady", hint: "a typical hiker's pace" },
+      { id: 10, icon: "🏃", label: "Fast", hint: "I move quickly uphill" }] },
+    { key: "avyTrained", title: "Have you taken avalanche training?", sub: "For example AST 1. This never makes a risky day look safe; it only changes the advice you see.", options: [
+      { id: true, icon: "🎓", label: "Yes, I'm trained", hint: "and I carry beacon, probe, shovel" },
+      { id: false, icon: "🙋", label: "Not yet", hint: "we'll steer you away from avalanche terrain" }] }
+  ];
+
+  const DEFAULTS = { temp: ["mild", "warm"], wind: 40, rain: 3, views: 1, snow: "ok", crowds: "any", time: "any", pace: 13, avyTrained: false };
+
+  let prefs = load();
+  const listeners = [];
+
+  function load() {
+    try { const p = JSON.parse(localStorage.getItem(KEY)); return p && p.v === 1 ? p : null; } catch (e) { return null; }
+  }
+  function save(p) {
+    prefs = Object.assign({ v: 1, saved: new Date().toISOString() }, p);
+    try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) {} // private mode: works for this visit
+    listeners.forEach(cb => { try { cb(prefs); } catch (e) { console.error(e); } });
+  }
+  const cur = () => Object.assign({}, DEFAULTS, prefs || {});
+  const opt = (key, id) => QUESTIONS.find(q => q.key === key).options.find(o => o.id === id);
+
+  function tempRange(p) {
+    const picked = TEMPS.filter(t => p.temp.includes(t.id));
+    const list = picked.length ? picked : TEMPS.filter(t => DEFAULTS.temp.includes(t.id));
+    return [Math.min(...list.map(t => t.lo)), Math.max(...list.map(t => t.hi))];
+  }
+
+  function hours() { const o = opt("time", cur().time) || opt("time", "any"); return { from: o.from, to: o.to }; }
+
+  function summary() {
+    const p = cur(), [lo, hi] = tempRange(p);
+    return [
+      `${lo}–${hi}°C`,
+      (opt("wind", p.wind) || {}).label,
+      (opt("rain", p.rain) || {}).label,
+      (opt("time", p.time) || {}).label
+    ].filter(Boolean).join(" · ");
+  }
+
+  // Personal weather score. Starts at 10 and takes points off for what this person dislikes.
+  function score(w, date) {
+    const p = cur();
+    let s = 10;
+    const why = [];
+    const take = (pts, reason) => { if (pts > 0.05) { s -= pts; why.push(reason); } };
+
+    const [lo, hi] = tempRange(p);
+    const mid = (w.low + w.high) / 2;
+    if (mid < lo) take(Math.min(3, (lo - mid) / 3 + 0.5), `colder than you like (${Math.round(mid)}°C)`);
+    else if (mid > hi) take(Math.min(3, (mid - hi) / 3 + 0.5), `warmer than you like (${Math.round(mid)}°C)`);
+    if (w.low < -10 && lo > -8) take(1, "bitterly cold");
+
+    if (w.gust > p.wind) take(Math.min(3, 1 + (w.gust - p.wind) / 10), `windier than you like (${Math.round(w.gust)} km/h gusts)`);
+
+    if (w.rain > p.rain) take(Math.min(4, 1 + (w.rain - p.rain) / 3), `wetter than you like (${w.rain.toFixed(1)} mm)`);
+
+    if (p.views > 0) {
+      if (w.cloud > 80) take(1.5 * p.views, "cloudy, views unlikely");
+      else if (w.cloud > 50) take(0.75 * p.views, "partly cloudy");
+    }
+
+    if (p.snow === "avoid") {
+      if (w.newSnow > 5) take(3, "fresh snow on the trail");
+      else if (w.newSnow > 1) take(1.5, "a little fresh snow");
+    } else if (p.snow === "ok" && w.newSnow > 10) take(1, "a lot of fresh snow");
+    else if (p.snow === "love" && w.newSnow > 2 && s < 10) { s = Math.min(10, s + 1); why.push("fresh snow, your favourite"); }
+
+    if (w.storm > 0.3) take(2, "thunderstorms possible");
+
+    if (p.crowds === "quiet" && date) {
+      const dow = new Date(date + "T12:00").getDay();
+      if (dow === 0 || dow === 6) take(1, "weekend, expect crowds");
+    }
+
+    return { value: Math.max(0, Math.min(10, Math.round(s))), why };
+  }
+
+  // Safety caps the score. A great-weather day with high risk can never look like a good day.
+  const CAPS = { danger: 1, unknown: 4, elevated: 5, warn: 7, ok: 10, "": 10 };
+  function overall(personal, safetyCss) {
+    const cap = CAPS[safetyCss] ?? 4; // unknown level: be careful
+    const value = Math.min(personal.value, cap);
+    const capped = value < personal.value;
+    const note = !capped ? "" :
+      safetyCss === "danger" ? "Held down to " + cap + " because the safety risk is high." :
+      safetyCss === "unknown" ? "Held down to " + cap + " until you check the avalanche rating." :
+      "Held down to " + cap + " because of the safety rating.";
+    return { value, cap, capped, note };
+  }
+
+  /* ---------- Quiz UI ---------- */
+  const CSS = `
+  .tp-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; overflow-y: auto;
+    background: var(--bg, #f3ecdc); color: var(--ink, #2b3326);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+  .tp-box { width: 100%; max-width: 520px; margin: auto; display: flex; flex-direction: column; min-height: min(640px, 100%); }
+  .tp-top { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .tp-bar { flex: 1; height: 6px; border-radius: 99px; background: #e5dcc7; overflow: hidden; }
+  .tp-bar span { display: block; height: 100%; background: var(--green, #4f7a43); border-radius: 99px; transition: width .3s ease; }
+  .tp-count { font-size: 13px; font-weight: 700; color: var(--muted, #5d6553); min-width: 3.2em; text-align: right; }
+  .tp-skip { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted, #5d6553); padding: 8px 4px; cursor: pointer; }
+  .tp-step { animation: tp-in .28s ease both; }
+  @keyframes tp-in { from { opacity: 0; transform: translateY(10px); } }
+  .tp-h { margin: 0 0 6px; font-size: 26px; font-weight: 800; text-transform: none; line-height: 1.2; letter-spacing: -.02em; color: var(--green-dark, #33552c); outline: none; }
+  .tp-sub { margin: 0 0 18px; color: var(--muted, #5d6553); font-size: 15px; }
+  .tp-opts { display: grid; gap: 10px; }
+  .tp-opt { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: left; cursor: pointer;
+    font: inherit; color: inherit; background: var(--card, #fdfaf3); border: 2px solid var(--line, #e2d8c2); border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(60,50,30,.05); transition: border-color .15s, background .15s, transform .1s; -webkit-tap-highlight-color: transparent; }
+  .tp-opt:active { transform: scale(.98); }
+  .tp-opt:focus-visible { outline: 3px solid rgba(79,122,67,.4); outline-offset: 2px; }
+  .tp-opt .i { flex: none; width: 42px; height: 42px; display: grid; place-items: center; font-size: 24px; border-radius: 12px; background: #f3ecdc; }
+  .tp-opt b { display: block; font-size: 17px; line-height: 1.25; }
+  .tp-opt small { display: block; font-size: 14px; color: var(--muted, #5d6553); }
+  .tp-opt .tick { margin-left: auto; flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line, #e2d8c2);
+    display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 800; }
+  .tp-opts.multi .tp-opt .tick { border-radius: 7px; }
+  .tp-opt[aria-pressed="true"] { border-color: var(--green, #4f7a43); background: var(--sage, #dfe8d2); }
+  .tp-opt[aria-pressed="true"] .i { background: #fff; }
+  .tp-opt[aria-pressed="true"] .tick { background: var(--green, #4f7a43); border-color: var(--green, #4f7a43); }
+  .tp-opt[aria-pressed="true"] .tick::after { content: "\\2713"; }
+  .tp-nav { display: flex; gap: 10px; margin-top: auto; padding-top: 22px; }
+  .tp-btn { flex: 1; min-height: 52px; border-radius: 14px; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; border: 0; }
+  .tp-btn.primary { background: var(--green-dark, #33552c); color: #fff; }
+  .tp-btn.primary:disabled { background: #b9c2ad; cursor: not-allowed; }
+  .tp-btn.ghost { flex: 0 0 auto; padding: 0 20px; background: transparent; color: var(--green-dark, #33552c); border: 2px solid var(--line, #e2d8c2); }
+  .tp-btn:focus-visible { outline: 3px solid rgba(79,122,67,.4); outline-offset: 2px; }
+  .tp-hero { text-align: center; padding-top: 8px; }
+  .tp-hero .mtn { font-size: 64px; line-height: 1; margin-bottom: 14px; }
+  .tp-hero .tp-sub { font-size: 16px; }
+  .tp-safe { display: flex; gap: 12px; align-items: flex-start; text-align: left; margin: 18px 0 0; padding: 14px 16px; border-radius: 14px;
+    background: var(--red-bg, #fbe4e1); border-left: 6px solid var(--red, #b3261e); color: #4a0f0b; font-size: 15px; }
+  .tp-safe b { color: var(--red, #b3261e); }
+  .tp-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .tp-sum li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--card, #fdfaf3); border: 1px solid var(--line, #e2d8c2); }
+  .tp-sum li span { color: var(--muted, #5d6553); font-size: 14px; }
+  .tp-sum li b { text-align: right; }
+  .tp-sum button { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--green-dark, #33552c); text-decoration: underline; cursor: pointer; padding: 0 0 0 8px; }
+  @media (prefers-reduced-motion: reduce) { .tp-step { animation: none; } .tp-bar span { transition: none; } }
+  @media (min-width: 600px) { .tp-h { font-size: 30px; } .tp-opts.two { grid-template-columns: 1fr 1fr; } }
+  `;
+
+  let el, step, draft, doneCb, lastFocus;
+
+  function mount() {
+    if (!document.getElementById("tp-css")) {
+      const st = document.createElement("style"); st.id = "tp-css"; st.textContent = CSS; document.head.appendChild(st);
+    }
+    el = document.createElement("div");
+    el.className = "tp-overlay";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-label", "Your ideal hiking day");
+    document.body.appendChild(el);
+    document.documentElement.style.overflow = "hidden";
+    el.addEventListener("click", onClick);
+    el.addEventListener("keydown", e => { if (e.key === "Escape" && prefs) close(); });
+  }
+
+  function close() {
+    if (!el) return;
+    el.remove(); el = null;
+    document.documentElement.style.overflow = "";
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const total = QUESTIONS.length + 2; // intro + questions + review
+
+  function render() {
+    const progress = `<div class="tp-top">
+        <div class="tp-bar" aria-hidden="true"><span style="width:${(step / (total - 1)) * 100}%"></span></div>
+        ${step > 0 && step <= QUESTIONS.length ? `<span class="tp-count">${step} of ${QUESTIONS.length}</span>` : ""}
+        ${prefs ? `<button type="button" class="tp-skip" data-act="close">Close</button>` : ""}
+      </div>`;
+    let body;
+    if (step === 0) {
+      body = `<div class="tp-hero">
+          <div class="mtn" aria-hidden="true">🏞️</div>
+          <h2 class="tp-h" tabindex="-1">What's a good hiking day for you?</h2>
+          <p class="tp-sub">Answer ${QUESTIONS.length} quick questions and TrailCast will score each day by what <i>you</i> enjoy. You can change your answers any time.</p>
+          <div class="tp-safe"><span aria-hidden="true">⚠️</span><div><b>Safety always comes first.</b> Your preferences change the weather score only. When the safety risk is high, the score is held down no matter how nice the weather looks.</div></div>
+        </div>
+        <div class="tp-nav"><button type="button" class="tp-btn primary" data-act="next">Let's go</button></div>`;
+    } else if (step <= QUESTIONS.length) {
+      const q = QUESTIONS[step - 1];
+      const val = draft[q.key];
+      const on = o => q.multi ? val.includes(o.id) : val === o.id;
+      const ok = q.multi ? val.length > 0 : val !== undefined;
+      body = `<h2 class="tp-h" tabindex="-1">${esc(q.title)}</h2>
+        <p class="tp-sub">${esc(q.sub)}</p>
+        <div class="tp-opts ${q.multi ? "multi" : ""} ${q.options.length === 4 ? "two" : ""}" role="group" aria-label="${esc(q.title)}">
+          ${q.options.map((o, i) => `<button type="button" class="tp-opt" data-i="${i}" aria-pressed="${on(o)}">
+            <span class="i" aria-hidden="true">${o.icon}</span><span><b>${esc(o.label)}</b><small>${esc(o.hint)}</small></span><span class="tick" aria-hidden="true"></span>
+          </button>`).join("")}
+        </div>
+        <div class="tp-nav">
+          <button type="button" class="tp-btn ghost" data-act="back">Back</button>
+          <button type="button" class="tp-btn primary" data-act="next" ${ok ? "" : "disabled"}>Next</button>
+        </div>`;
+    } else {
+      const label = q => {
+        const v = draft[q.key];
+        return q.multi ? q.options.filter(o => v.includes(o.id)).map(o => o.label).join(", ") : (q.options.find(o => o.id === v) || {}).label;
+      };
+      const names = { temp: "Temperature", wind: "Wind", rain: "Rain", views: "Views", snow: "Snow", crowds: "Crowds", time: "Time of day", pace: "Pace", avyTrained: "Avalanche training" };
+      body = `<h2 class="tp-h" tabindex="-1">Your ideal day</h2>
+        <p class="tp-sub">Here's what we'll score against. Tap Change to fix anything.</p>
+        <ul class="tp-sum">${QUESTIONS.map((q, i) => `<li><span>${names[q.key]}</span><b>${esc(label(q))}<button type="button" data-go="${i + 1}" aria-label="Change ${names[q.key]}">Change</button></b></li>`).join("")}</ul>
+        <div class="tp-safe"><span aria-hidden="true">⚠️</span><div><b>Remember:</b> the safety rating is shown first and caps your score. A perfect-weather day with high risk will never score above 1.</div></div>
+        <div class="tp-nav">
+          <button type="button" class="tp-btn ghost" data-act="back">Back</button>
+          <button type="button" class="tp-btn primary" data-act="save">Save and see trails</button>
+        </div>`;
+    }
+    el.innerHTML = `<div class="tp-box">${progress}<div class="tp-step">${body}</div></div>`;
+    const h = el.querySelector(".tp-h"); if (h) h.focus({ preventScroll: true });
+    el.scrollTop = 0;
+  }
+
+  function onClick(e) {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.go) { step = +b.dataset.go; draft._review = true; return render(); }
+    const act = b.dataset.act;
+    if (act === "close") return close();
+    if (act === "back") { step = Math.max(0, step - 1); return render(); }
+    if (act === "next") { step = draft._review && step > 0 ? total - 1 : step + 1; return render(); }
+    if (act === "save") {
+      const out = {}; QUESTIONS.forEach(q => out[q.key] = draft[q.key]);
+      close(); save(out);
+      const cb = doneCb; doneCb = null; if (cb) cb(prefs);
+      return;
+    }
+    if (b.dataset.i !== undefined) {
+      const q = QUESTIONS[step - 1], o = q.options[+b.dataset.i];
+      if (q.multi) {
+        const set = new Set(draft[q.key]); set.has(o.id) ? set.delete(o.id) : set.add(o.id);
+        draft[q.key] = TEMPS.map(t => t.id).filter(id => set.has(id));
+        render();
+        const again = el.querySelector(`.tp-opt[data-i="${b.dataset.i}"]`); if (again) again.focus();
+      } else {
+        draft[q.key] = o.id;
+        render();
+        // single choice: move on after a short beat so the tap is visible
+        setTimeout(() => { if (el && QUESTIONS[step - 1] === q) { step = draft._review ? total - 1 : step + 1; render(); } }, 260);
+      }
+    }
+  }
+
+  function open(startAt) {
+    if (el) return;
+    lastFocus = document.activeElement;
+    draft = prefs ? Object.assign({}, cur(), { temp: [...cur().temp] }) : { temp: [] };
+    if (prefs) draft._review = true;
+    step = startAt ?? (prefs ? total - 1 : 0);
+    mount(); render();
+  }
+
+  function init(onReady) {
+    if (prefs) { if (onReady) onReady(prefs); return; }
+    doneCb = onReady;
+    const go = () => open(0);
+    document.body ? go() : document.addEventListener("DOMContentLoaded", go);
+  }
+
+  window.TrailPrefs = {
+    init, open: () => open(), onChange: cb => listeners.push(cb), get: () => prefs ? cur() : null,
+    hours, summary, score, overall,
+    reset: () => { try { localStorage.removeItem(KEY); } catch (e) {} prefs = null; }
+  };
+})();
+
+</script>
+<script>
+/* TrailCast trail library: catalog, search, "near me", favorites, and a "My trails" list.
+ *
+ * Plug-in:
+ *   <link rel="stylesheet" href="trail-library.css">
+ *   <script src="trail-library.js"><\/script>
+ *   const lib = TrailLibrary.mount(el, {
+ *     date: "2026-11-30",                       // day to rate
+ *     rate: async (trail, date) => ({ score: 7, safety: { label: "CAUTION", css: "warn" } }),
+ *     onOpen: trail => { ... }                  // user tapped a saved trail
+ *   });
+ *   lib.setDate("2026-12-01");                  // re-rate every saved trail
+ *
+ * Trail fields: id, name, region, km, gain (m), lat, lon, elev (m, high point), note, cornices, url.
+ * km and gain come from AllTrails. lat/lon/elev are the high point, used for the forecast.
+ * Favorites live in this browser only (localStorage). A "trailcast:favorites" event fires on change.
+ */
+(function () {
+  const AT = "https://www.alltrails.com/trail/canada/british-columbia/";
+  const SNOW = "Snow can last into June or later up high. Expect icy, steep sections and check the avalanche forecast.";
+
+  const CATALOG = [
+    // North Shore: Cypress & Howe Sound crest
+    { id: "mount-harvey", name: "Mount Harvey", region: "Howe Sound", km: 11.9, gain: 1397, lat: 49.4753, lon: -123.2000, elev: 1652, cornices: true, url: AT + "mount-harvey",
+      note: "Five hikers died here in April 2017 when a snow cornice collapsed near the summit. With snow on the mountain this is mountaineering, not a normal hike: you need avalanche training and gear, or someone experienced leading. Never walk near the summit edge." },
+    { id: "unnecessary", name: "Unnecessary Mountain (via St Mark's)", region: "Howe Sound", km: 15.6, gain: 1074, lat: 49.4483, lon: -123.1981, elev: 1548,
+      note: "Snow can last well into spring up high. Expect steep, icy sections past St Mark's and check the avalanche forecast." },
+    { id: "brunswick", name: "Brunswick Mountain", region: "Howe Sound", km: 14.3, gain: 1539, lat: 49.4936, lon: -123.2158, elev: 1788, cornices: true, url: AT + "brunswick-mountain-trail",
+      note: "The highest peak on the North Shore. The final ridge is a steep scramble with big drops, and it carries cornices in snow season. In snow this needs mountaineering skills and gear." },
+    { id: "tunnel-bluffs", name: "Tunnel Bluffs", region: "Howe Sound", km: 8.0, gain: 651, lat: 49.4320, lon: -123.2260, elev: 690,
+      note: "Steep and often muddy. Lower than most, but ice can still form on the rocky sections in winter." },
+    { id: "st-marks", name: "St Mark's Summit", region: "Cypress", km: 10.1, gain: 529, lat: 49.4244, lon: -123.2050, elev: 1371, url: AT + "saint-marks-summit",
+      note: "Popular snowshoe in winter, but the trail crosses avalanche terrain. Stay on the marked route and back from the summit edge." },
+    { id: "hollyburn", name: "Hollyburn Mountain", region: "Cypress", km: 8.2, gain: 417, lat: 49.3867, lon: -123.1869, elev: 1325,
+      note: "Busy snowshoe route in winter. The last climb is steep and can be icy; microspikes help." },
+    { id: "black-mountain", name: "Black Mountain Plateau", region: "Cypress", km: 5.1, gain: 333, lat: 49.3953, lon: -123.2163, elev: 1217, url: AT + "black-mountain-plateau-winter-trail",
+      note: "Easier winter option. Whiteouts happen on the plateau: carry a map or GPS track." },
+    { id: "eagle-bluffs", name: "Eagle Bluffs (via Black Mountain)", region: "Cypress", km: 8.4, gain: 441, lat: 49.3880, lon: -123.2340, elev: 1050, url: AT + "eagleridge-bluffs-via-black-mountain-trail",
+      note: "The bluffs are an unfenced cliff edge. Snow and ice make the descent off Black Mountain slippery." },
+
+    // North Shore: Grouse, Lynn, Seymour
+    { id: "grouse-grind", name: "Grouse Grind (one way up)", region: "North Vancouver", km: 2.1, gain: 790, lat: 49.3806, lon: -123.0815, elev: 1128, url: AT + "grouse-grind-trail",
+      note: "Closed in winter, usually from late fall to spring. Do not hike it while closed: it is steep, icy and has avalanche paths. Descend by gondola." },
+    { id: "goat-mountain", name: "Goat Mountain", region: "North Vancouver", km: 7.6, gain: 372, lat: 49.4106, lon: -123.0758, elev: 1401, url: AT + "goat-mountain-trail",
+      note: "Starts from the top of Grouse. Past the resort boundary you are in uncontrolled avalanche terrain in winter." },
+    { id: "crown-mountain", name: "Crown Mountain", region: "North Vancouver", km: 10.0, gain: 865, lat: 49.4067, lon: -123.0947, elev: 1504,
+      note: "Steep, exposed scramble to the summit with big drops. Not a winter hike without mountaineering skills." },
+    { id: "lynn-peak", name: "Lynn Peak", region: "North Vancouver", km: 12.9, gain: 1039, lat: 49.3692, lon: -123.0086, elev: 921, url: AT + "lynn-peak-route",
+      note: "Steep, rooty forest trail. Lynn Headwaters has had many rescues of lost hikers: stay on the trail and start early." },
+    { id: "norvan-falls", name: "Norvan Falls", region: "North Vancouver", km: 14.2, gain: 265, lat: 49.4128, lon: -123.0172, elev: 400, url: AT + "norvan-falls",
+      note: "Long but gentle. Creeks rise fast in heavy rain; do not cross a flooded creek." },
+    { id: "mount-seymour", name: "Mount Seymour", region: "North Vancouver", km: 8.0, gain: 548, lat: 49.3925, lon: -122.9408, elev: 1449, url: AT + "mount-seymour-trail-2",
+      note: "In winter this is avalanche terrain past the resort boundary, and fog causes people to get lost. Check the avalanche forecast." },
+    { id: "pump-peak", name: "Pump Peak (Mount Seymour First Peak)", region: "North Vancouver", km: 6.9, gain: 434, lat: 49.3797, lon: -122.9467, elev: 1407,
+      note: "Popular winter objective, but the slopes around it are avalanche terrain. Stay on the route and watch for fog." },
+    { id: "dog-mountain", name: "Dog Mountain", region: "North Vancouver", km: 5.0, gain: 173, lat: 49.3728, lon: -122.9636, elev: 1050,
+      note: "Easy snowshoe in winter. The viewpoint is a steep drop: stay back from the edge." },
+    { id: "quarry-rock", name: "Quarry Rock", region: "North Vancouver", km: 4.0, gain: 168, lat: 49.3269, lon: -122.9374, elev: 100, url: AT + "quarry-rock-baden-powell-from-deep-cove",
+      note: "Low and usually snow free, but roots and rock are slippery when wet." },
+
+    // Squamish
+    { id: "stawamus-chief", name: "Stawamus Chief (all three peaks)", region: "Squamish", km: 6.8, gain: 829, lat: 49.6875, lon: -123.1361, elev: 702, url: AT + "stawamus-chief-trail",
+      note: "Chains, ladders and smooth granite slabs. Wet or icy rock is very slippery; skip the upper peaks in those conditions." },
+    { id: "sea-to-summit", name: "Sea to Summit", region: "Squamish", km: 12.2, gain: 988, lat: 49.6740, lon: -123.1810, elev: 885, url: AT + "sea-to-summit-trail",
+      note: "Steep, with chains and bluffs. The gondola may not run in winter or bad weather, so you may have to hike down." },
+    { id: "elfin-lakes", name: "Elfin Lakes", region: "Squamish", km: 22.0, gain: 850, lat: 49.7860, lon: -123.0040, elev: 1600, url: AT + "elfin-lakes-trail-via-round-mountain",
+      note: "In winter, stay on the marked route along the ridge: the slopes beside it are avalanche terrain. Whiteouts are common." },
+    { id: "watersprite", name: "Watersprite Lake", region: "Squamish", km: 17.4, gain: 711, lat: 49.8226, lon: -122.9947, elev: 1440, url: AT + "watersprite-lake-summer-route",
+      note: "Long rough logging-road approach; the last section is a boulder field. Avalanche terrain in winter." },
+    { id: "garibaldi-lake", name: "Garibaldi Lake", region: "Squamish", km: 19.2, gain: 986, lat: 49.9360, lon: -123.0440, elev: 1500, url: AT + "garibaldi-lake--2",
+      note: "Day-use passes may be required in summer. Avalanche paths cross the upper trail and the lake in winter; never walk on the frozen lake." },
+    { id: "panorama-ridge", name: "Panorama Ridge", region: "Squamish", km: 28.6, gain: 1621, lat: 49.9520, lon: -123.0650, elev: 2100, url: AT + "panorama-ridge",
+      note: "Very long day in true alpine terrain. Snow often lingers into July; the final slope is avalanche terrain. Start before dawn." },
+
+    // Whistler & Pemberton
+    { id: "wedgemount", name: "Wedgemount Lake", region: "Whistler & Pemberton", km: 14.0, gain: 1301, lat: 50.1510, lon: -122.7930, elev: 1940, url: AT + "wedgemount-lake-and-tupper-lake",
+      note: "One of the steepest trails in the area, with a loose boulder scramble at the top. Avalanche terrain much of the year." },
+    { id: "joffre-lakes", name: "Joffre Lakes", region: "Whistler & Pemberton", km: 7.2, gain: 425, lat: 50.3450, lon: -122.4800, elev: 1590, url: AT + "joffre-lakes",
+      note: "Day-use passes and seasonal closures apply; check BC Parks. Icy in shoulder seasons, and the upper lake sits under avalanche slopes in winter." },
+
+    // Fraser Valley
+    { id: "golden-ears", name: "Golden Ears", region: "Fraser Valley", km: 23.2, gain: 1660, lat: 49.4245, lon: -122.4597, elev: 1716, url: AT + "golden-ears-trail",
+      note: "A huge day with an exposed summit snowfield. There have been fatal falls here. In snow it needs an ice axe, crampons and the skills to use them." },
+    { id: "mount-cheam", name: "Cheam Peak", region: "Fraser Valley", km: 9.0, gain: 701, lat: 49.1797, lon: -121.6875, elev: 2112, url: AT + "cheam-peak",
+      note: "Needs a high-clearance 4x4 to reach the trailhead, and the road is unplowed in winter. The summit has a big north face drop." },
+    { id: "elk-thurston", name: "Elk Mountain and Mount Thurston", region: "Fraser Valley", km: 15.4, gain: 1148, lat: 49.0972, lon: -121.8517, elev: 1630, url: AT + "mount-thurston-via-elk-mountain",
+      note: "Steep at the start, then an open ridge exposed to wind and lightning. Snow lingers on the ridge in spring." },
+    { id: "lindeman-lake", name: "Lindeman Lake", region: "Fraser Valley", km: 3.7, gain: 220, lat: 49.1047, lon: -121.4497, elev: 830, url: AT + "lindeman-lake-trail",
+      note: "Short but rocky. The access road and campground area can be closed in winter." }
+  ];
+
+  const REGIONS = [...new Set(CATALOG.map(t => t.region))];
+  const DEFAULT_FAVS = ["mount-harvey", "unnecessary"];
+  const KEY = "trailcast.favorites";
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/['’.]/g, "");
+
+  // Favorites: stored as full trail objects so custom trails survive reloads.
+  let favs;
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY));
+      if (Array.isArray(saved)) return saved.map(t => CATALOG.find(c => c.id === t.id) || t); // refresh catalog data
+    } catch (e) {}
+    return DEFAULT_FAVS.map(id => CATALOG.find(t => t.id === id));
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(favs)); } catch (e) {}
+    document.dispatchEvent(new CustomEvent("trailcast:favorites", { detail: favorites() }));
+  }
+  favs = load();
+  const favorites = () => favs.slice();
+  const isFavorite = id => favs.some(t => t.id === id);
+  function toggleFavorite(trail) {
+    favs = isFavorite(trail.id) ? favs.filter(t => t.id !== trail.id) : favs.concat(trail);
+    save();
+    return isFavorite(trail.id);
+  }
+
+  // Search the catalog by name or region; every word must match.
+  function search(q) {
+    const words = norm(q).split(/\s+/).filter(Boolean);
+    return CATALOG.filter(t => words.every(w => norm(t.name + " " + t.region).includes(w)));
+  }
+
+  // Any place on earth, no key needed (Open-Meteo geocoding, GeoNames data).
+  async function searchPlaces(q) {
+    const url = "https://geocoding-api.open-meteo.com/v1/search?" + new URLSearchParams({ name: q, count: 8, language: "en", format: "json" });
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error("place search returned " + res.status);
+    const data = await res.json();
+    return (data.results || []).map(p => ({
+      name: p.name, lat: p.latitude, lon: p.longitude, elev: Math.round(p.elevation || 0),
+      where: [p.admin1, p.country].filter(Boolean).join(", "),
+      peak: /^(MT|MTS|PK|PKS|HLL|RDGE|VLC|PASS)$/.test(p.feature_code)
+    })).sort((a, b) => b.peak - a.peak);
+  }
+
+  function km(a, b) { // straight-line distance
+    const r = Math.PI / 180, R = 6371;
+    const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  const STAR = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+  const stats = t => `${t.region ? esc(t.region) + " · " : ""}${t.km} km · ${t.gain} m up`;
+
+  function mount(el, opts = {}) {
+    let date = opts.date, region = "", near = null, placeToken = 0, rateToken = 0;
+    const rate = opts.rate || (async () => null);
+
+    el.classList.add("tl");
+    el.innerHTML = `
+      <section class="tl-card">
+        <div class="tl-head">
+          <h2>My trails</h2>
+          <button type="button" class="tl-add" aria-expanded="false">+ Add trails</button>
+        </div>
+        <ul class="tl-mine"></ul>
+      </section>
+      <section class="tl-card tl-browse" hidden>
+        <div class="tl-head">
+          <h2>Find a trail</h2>
+          <button type="button" class="tl-close" aria-label="Close">Done</button>
+        </div>
+        <input class="tl-q" type="search" placeholder="Search by trail, mountain or area" autocomplete="off" enterkeyhint="search">
+        <div class="tl-chips" role="group" aria-label="Filter by area">
+          <button type="button" class="tl-chip" data-region="" aria-pressed="true">All</button>
+          ${REGIONS.map(r => `<button type="button" class="tl-chip" data-region="${esc(r)}" aria-pressed="false">${esc(r)}</button>`).join("")}
+          <button type="button" class="tl-chip tl-near" aria-pressed="false">Near me</button>
+        </div>
+        <ul class="tl-results"></ul>
+        <div class="tl-places"></div>
+      </section>`;
+    const $ = s => el.querySelector(s);
+
+    // ---- My trails, with each one's rating for the chosen day ----
+    async function drawMine() {
+      const token = ++rateToken;
+      const list = favorites();
+      $(".tl-mine").innerHTML = list.length ? list.map(t => `
+        <li data-id="${esc(t.id)}">
+          <button type="button" class="tl-open">
+            <span class="tl-name">${esc(t.name)}</span>
+            <span class="tl-meta">${stats(t)}</span>
+            <span class="tl-rating"><span class="tl-badge tl-loading">Checking…</span></span>
+          </button>
+          <button type="button" class="tl-star" aria-pressed="true" aria-label="Remove ${esc(t.name)} from my trails">${STAR(true)}</button>
+        </li>`).join("")
+        : `<li class="tl-empty">No saved trails yet. Tap <b>+ Add trails</b> to pick some.</li>`;
+      await Promise.all(list.map(async t => {
+        let r = null, err = false;
+        try { r = await rate(t, date); } catch (e) { err = true; }
+        if (token !== rateToken) return; // day or list changed meanwhile
+        const box = el.querySelector(`.tl-mine li[data-id="${CSS.escape(t.id)}"] .tl-rating`);
+        if (!box) return;
+        box.innerHTML = !r
+          ? `<span class="tl-badge tl-unknown">${err ? "No forecast" : "No data"}</span>`
+          : `<span class="tl-badge tl-${esc(r.safety.css || "ok")}">${esc(r.safety.label)}</span>
+             <span class="tl-score" aria-label="Weather score ${r.score} out of 10">${r.score}<small>/10</small></span>`;
+      }));
+    }
+
+    // ---- Browse and search ----
+    function drawResults() {
+      const q = $(".tl-q").value.trim();
+      let list = q ? search(q) : CATALOG.slice();
+      if (region) list = list.filter(t => t.region === region);
+      if (near) list = list.map(t => ({ t, d: km(near, t) })).sort((a, b) => a.d - b.d).map(x => Object.assign({}, x.t, { _d: x.d }));
+      $(".tl-results").innerHTML = list.length ? list.map(t => {
+        const on = isFavorite(t.id);
+        return `<li>
+          <div class="tl-info"><span class="tl-name">${esc(t.name)}</span>
+            <span class="tl-meta">${stats(t)}${t._d != null ? ` · ${Math.round(t._d)} km away` : ""}</span></div>
+          <button type="button" class="tl-star" data-id="${esc(t.id)}" aria-pressed="${on}" aria-label="${on ? "Remove from" : "Save to"} my trails">${STAR(on)}</button>
+        </li>`;
+      }).join("") : `<li class="tl-empty">No trails in the list match “${esc(q)}”.</li>`;
+      drawPlaces(q);
+    }
+
+    let placeTimer;
+    function drawPlaces(q) {
+      clearTimeout(placeTimer);
+      const box = $(".tl-places");
+      if (q.length < 3) { box.innerHTML = q ? "" : `<p class="tl-hint">Not in the list? Type a mountain or place name to add any trail.</p>`; return; }
+      box.innerHTML = `<h3>Somewhere else</h3><p class="tl-hint">Searching places…</p>`;
+      const token = ++placeToken;
+      placeTimer = setTimeout(async () => {
+        let places;
+        try { places = await searchPlaces(q); }
+        catch (e) { if (token === placeToken) box.innerHTML = `<h3>Somewhere else</h3><p class="tl-hint">Place search is not reachable right now (${esc(e.message)}).</p>`; return; }
+        if (token !== placeToken) return;
+        box.innerHTML = `<h3>Somewhere else</h3>` + (places.length ? `<ul class="tl-results">${places.map((p, i) => `
+          <li><div class="tl-info"><span class="tl-name">${esc(p.name)}${p.peak ? ` <span class="tl-tag">peak</span>` : ""}</span>
+            <span class="tl-meta">${esc(p.where)} · ${p.elev} m</span></div>
+            <button type="button" class="tl-pick" data-i="${i}">Add</button></li>`).join("")}</ul>` : `<p class="tl-hint">No places found.</p>`);
+        box._places = places;
+      }, 350);
+    }
+
+    // A custom trail needs its distance and climb (for the time and daylight check).
+    function customForm(li, p) {
+      const look = "https://www.alltrails.com/search?q=" + encodeURIComponent(p.name);
+      li.outerHTML = `<li class="tl-form">
+        <div class="tl-info"><span class="tl-name">${esc(p.name)}</span><span class="tl-meta">${esc(p.where)} · high point ${p.elev} m</span></div>
+        <form>
+          <label>Trail name <input name="name" value="${esc(p.name)}" required maxlength="80"></label>
+          <div class="tl-row">
+            <label>Distance (km, round trip) <input name="km" type="number" inputmode="decimal" min="0.5" max="100" step="0.1" required></label>
+            <label>Climb (m) <input name="gain" type="number" inputmode="numeric" min="0" max="5000" step="1" required></label>
+          </div>
+          <label>High point (m) <input name="elev" type="number" inputmode="numeric" min="0" max="9000" value="${p.elev}" required></label>
+          <p class="tl-hint">Find distance and climb on <a href="${look}" target="_blank" rel="noopener">AllTrails</a>. The forecast uses this spot and height.</p>
+          <button type="submit" class="tl-save">Save to my trails</button>
+        </form></li>`;
+      const form = el.querySelector(".tl-form form");
+      form.onsubmit = e => {
+        e.preventDefault();
+        const f = new FormData(form);
+        const trail = {
+          id: "custom-" + p.lat.toFixed(4) + "," + p.lon.toFixed(4) + "-" + Date.now().toString(36),
+          name: String(f.get("name")).trim() || p.name, region: p.where.split(",")[0] || "", custom: true,
+          km: +f.get("km"), gain: +f.get("gain"), lat: p.lat, lon: p.lon, elev: +f.get("elev"), note: SNOW
+        };
+        toggleFavorite(trail);
+        form.closest("li").outerHTML = `<li class="tl-empty">Saved <b>${esc(trail.name)}</b> to my trails.</li>`;
+        drawMine();
+      };
+      form.querySelector("[name=km]").focus();
+    }
+
+    // ---- Events ----
+    function openBrowse(open) {
+      $(".tl-browse").hidden = !open;
+      $(".tl-add").setAttribute("aria-expanded", open);
+      if (open) { drawResults(); $(".tl-q").focus({ preventScroll: true }); $(".tl-browse").scrollIntoView({ behavior: "smooth", block: "start" }); }
+    }
+    $(".tl-add").onclick = () => openBrowse($(".tl-browse").hidden);
+    $(".tl-close").onclick = () => { openBrowse(false); $(".tl-mine").scrollIntoView({ behavior: "smooth", block: "center" }); };
+    $(".tl-q").oninput = drawResults;
+    $(".tl-q").onkeydown = e => { if (e.key === "Enter") e.target.blur(); };
+
+    el.addEventListener("click", e => {
+      const chip = e.target.closest(".tl-chip");
+      if (chip && !chip.classList.contains("tl-near")) {
+        region = chip.dataset.region;
+        el.querySelectorAll(".tl-chip:not(.tl-near)").forEach(c => c.setAttribute("aria-pressed", c === chip));
+        return drawResults();
+      }
+      if (chip) { // Near me
+        if (near) { near = null; chip.setAttribute("aria-pressed", "false"); return drawResults(); }
+        chip.textContent = "Locating…";
+        navigator.geolocation ? navigator.geolocation.getCurrentPosition(
+          pos => { near = { lat: pos.coords.latitude, lon: pos.coords.longitude }; chip.textContent = "Near me"; chip.setAttribute("aria-pressed", "true"); drawResults(); },
+          () => { chip.textContent = "Location off"; setTimeout(() => chip.textContent = "Near me", 2500); },
+          { timeout: 10000, maximumAge: 600000 }) : (chip.textContent = "Location off");
+        return;
+      }
+      const star = e.target.closest(".tl-star");
+      if (star) {
+        const id = star.dataset.id || star.closest("li").dataset.id;
+        const t = CATALOG.find(c => c.id === id) || favs.find(c => c.id === id);
+        const on = toggleFavorite(t);
+        if (star.closest(".tl-results")) { star.setAttribute("aria-pressed", on); star.innerHTML = STAR(on); star.setAttribute("aria-label", `${on ? "Remove from" : "Save to"} my trails`); }
+        drawMine();
+        return;
+      }
+      const pick = e.target.closest(".tl-pick");
+      if (pick) return customForm(pick.closest("li"), $(".tl-places")._places[+pick.dataset.i]);
+      const open = e.target.closest(".tl-open");
+      if (open && opts.onOpen) opts.onOpen(favs.find(t => t.id === open.closest("li").dataset.id));
+    });
+
+    drawMine();
+    return {
+      setDate(d) { date = d; drawMine(); },
+      refresh: drawMine,
+      open: () => openBrowse(true)
+    };
+  }
+
+  window.TrailLibrary = { catalog: CATALOG, regions: REGIONS, search, searchPlaces, favorites, isFavorite, toggleFavorite, mount };
+})();
+
+</script>
+<script>
+// Fallback list, used only if trail-library.js is missing. km and gain from AllTrails; lat/lon/elev of the high point.
+const BUILTIN_TRAILS = [
+  { id: "mount-harvey", name: "Mount Harvey", region: "Lions Bay", cornices: true, km: 11.9, gain: 1397, lat: 49.4753, lon: -123.2000, elev: 1652,
+    note: "Five hikers died here in April 2017 when a snow cornice collapsed near the summit. With snow on the mountain this is mountaineering, not a normal hike: you need avalanche training and gear, or someone experienced leading. Never walk near the summit edge." },
+  { id: "unnecessary", name: "Unnecessary Mountain (via St Mark's)", region: "Cypress", km: 15.6, gain: 1074, lat: 49.4483, lon: -123.1981, elev: 1548,
+    note: "Snow can last well into spring up high. Expect steep, icy sections past St Mark's and check the avalanche forecast." },
+  { id: "st-marks", name: "St. Mark's Summit", region: "Cypress", km: 10.1, gain: 529, lat: 49.4300, lon: -123.2050, elev: 1371,
+    note: "Popular, but the Howe Sound Crest Trail gets icy and the summit drops off steeply. Snowshoe terrain in winter." },
+  { id: "brunswick", name: "Brunswick Mountain", region: "Lions Bay", km: 14.3, gain: 1539, lat: 49.4868, lon: -123.1972, elev: 1788,
+    note: "Very steep and relentless. The summit ridge is exposed with big drops; in snow it is avalanche terrain." },
+  { id: "grouse-grind", name: "Grouse Grind (up only)", region: "North Vancouver", km: 2.1, gain: 790, lat: 49.3800, lon: -123.0810, elev: 1100,
+    note: "The Grind closes for winter, usually from late fall to spring. Do not hike it when closed." },
+  { id: "seymour", name: "Mount Seymour", region: "Mount Seymour", km: 8.0, gain: 548, lat: 49.3958, lon: -122.9416, elev: 1449,
+    note: "Whiteouts are common and people get lost every winter. The upper peaks are avalanche terrain." },
+  { id: "dog-mountain", name: "Dog Mountain", region: "Mount Seymour", km: 5.0, gain: 173, lat: 49.3720, lon: -122.9610, elev: 1050,
+    note: "Easy, but fog and snow make it easy to lose the trail. Stay back from the viewpoint edge." },
+  { id: "quarry-rock", name: "Quarry Rock", region: "Deep Cove", km: 4.0, gain: 168, lat: 49.3262, lon: -122.9378, elev: 120,
+    note: "Roots and rocks get slick in the rain." },
+  { id: "garibaldi-lake", name: "Garibaldi Lake", region: "Garibaldi Park", km: 19.2, gain: 986, lat: 49.9330, lon: -123.0300, elev: 1480,
+    note: "Lake ice is never safe to walk on. In winter the upper trail is snowshoe terrain with avalanche paths nearby." },
+  { id: "panorama-ridge", name: "Panorama Ridge", region: "Garibaldi Park", km: 28.6, gain: 1621, lat: 49.9790, lon: -123.0010, elev: 2100,
+    note: "Long and alpine. Snow lingers into July and the final ridge is avalanche terrain in snow." }
+];
+
+const LIB = window.TrailLibrary;
+const PREFS = window.TrailPrefs;
+const TRAILS = (LIB && LIB.catalog && LIB.catalog.length) ? LIB.catalog : BUILTIN_TRAILS;
+const BUFFER_MIN = 60;
+
+const $ = id => document.getElementById(id);
+const cache = {};
+const avyAnswers = {};     // "trailId|date" -> "1".."4"
+const packed = new Set();
+let trail, date, dataNow;
+
+const prefsGet = () => (PREFS && PREFS.get && PREFS.get()) || {};
+const hm = min => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, "0")}m`;
+const clock = min => { const h = Math.floor(min / 60), m = Math.round(min % 60); return `${h}:${String(m).padStart(2, "0")}`; };
+const minutesOfDay = iso => +iso.slice(11, 13) * 60 + +iso.slice(14, 16);
+const keyOf = t => t.id || t.name;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function forecast(t) {
+  const k = keyOf(t);
+  if (cache[k]) return cache[k];
+  const url = "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
+    latitude: t.lat, longitude: t.lon, elevation: t.elev, timezone: "auto", forecast_days: 7,
+    hourly: "temperature_2m,apparent_temperature,precipitation,precipitation_probability,snowfall,snow_depth,cloud_cover,wind_gusts_10m,weather_code,uv_index",
+    daily: "sunrise,sunset"
+  });
+  const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error("weather service returned " + res.status);
+  return cache[k] = await res.json();
+}
+
+function hoursWindow() {
+  const h = PREFS && PREFS.hours ? PREFS.hours() : null;
+  return { from: h?.from ?? 8, to: h?.to ?? 17 };
+}
+
+// Daytime summary. Returns null if a core value is missing.
+function summarise(data, d) {
+  const h = data.hourly, win = hoursWindow();
+  const idx = h.time.map((_, i) => i).filter(i => {
+    const hour = +h.time[i].slice(11, 13);
+    return h.time[i].startsWith(d) && hour >= win.from && hour <= win.to;
+  });
+  const get = key => idx.map(i => h[key]?.[i]);
+  const core = ["temperature_2m", "precipitation", "snowfall", "snow_depth", "cloud_cover", "wind_gusts_10m"];
+  if (!idx.length || core.some(k => get(k).some(v => v == null))) return null;
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  const max = a => { const v = a.filter(x => x != null); return v.length ? Math.max(...v) : null; };
+  const codes = get("weather_code");
+  return {
+    idx,
+    high: Math.max(...get("temperature_2m")), low: Math.min(...get("temperature_2m")),
+    rain: sum(get("precipitation")), newSnow: sum(get("snowfall")), ground: Math.max(...get("snow_depth")),
+    cloud: sum(get("cloud_cover")) / idx.length, gust: Math.max(...get("wind_gusts_10m")),
+    feels: max(get("apparent_temperature")), uv: max(get("uv_index")), precipProb: max(get("precipitation_probability")),
+    storm: codes.some(c => c >= 95) ? 1 : 0,
+    stormHours: codes.filter(c => c >= 95).length,
+    freezingRain: codes.some(c => [56, 57, 66, 67].includes(c))
+  };
+}
+
+function snowSeasonFor(t, w, d) {
+  const month = +d.slice(5, 7);
+  const snowy = w.ground > 0.05 || w.newSnow > 1;
+  return snowy || ((t.elev ?? 0) >= 900 && (month >= 11 || month <= 6));
+}
+
+// Safety. It only knows the forecast, daylight and your avalanche answer, so the best result is "no big red flags", never "safe".
+function safety(t, w, snowSeason, spare, avy) {
+  const high = [], caution = [];
+  const trained = !!prefsGet().avyTrained;
+  if (w.storm) high.push(`thunderstorms forecast (${w.stormHours} h): lightning on ridges and summits`);
+  if (w.freezingRain) high.push("freezing rain: glare ice on the trail");
+  if (w.gust > 60) high.push(`very strong gusts (${Math.round(w.gust)} km/h)`); else if (w.gust > 40) caution.push("windy, gusts may knock you off balance on ridges");
+  if (w.rain > 10) high.push("heavy rain or snow: flooded creeks, poor visibility"); else if (w.rain > 2) caution.push("wet trail and higher creeks");
+  if (w.newSnow > 10) high.push("lots of new snow");
+  if (w.low < -15) high.push("extreme cold"); else if (w.low < -5) caution.push("cold: frostbite risk if you stop");
+  const heat = w.feels ?? w.high;
+  if (heat >= 32) high.push(`dangerous heat (feels like ${Math.round(heat)}°C)`); else if (heat >= 27) caution.push("heat: start early and carry extra water");
+  if (w.uv != null && w.uv >= 8) caution.push(`very high UV (${Math.round(w.uv)})`);
+  if (!snowSeason && w.low <= 1 && w.rain > 0.5) caution.push("rain near freezing: icy patches likely");
+  if (w.ground > 0.02 && w.low < 0) caution.push("frozen or icy trail: bring traction");
+  if (spare == null) {} else if (spare < 0) high.push("not enough daylight for your pace"); else if (spare < 60) caution.push("very little spare daylight");
+  if (snowSeason) {
+    if (+avy >= 3) high.push("avalanche danger is considerable or worse");
+    else if (avy === "2") caution.unshift(trained ? "moderate avalanche danger" : "moderate avalanche danger, and you said you have no avalanche training");
+    else if (avy === "1") caution.unshift("low avalanche danger, which is not zero");
+    if (t.cornices) caution.push("cornices near the summit: stay well back from the edge, even on low days");
+  }
+  if (high.length) return { label: "High risk", css: "danger", why: high.concat(caution) };
+  if (snowSeason && !avy) return { label: "Check avalanche rating", css: "unknown", why: ["no rating picked yet, so the risk is unknown"].concat(caution) };
+  if (snowSeason && avy === "2") return { label: "Elevated risk", css: "elevated", why: caution };
+  if (caution.length) return { label: "Caution", css: "warn", why: caution };
+  return { label: "No big red flags", css: "", why: ["still check trail reports before you go"] };
+}
+
+// Weather-fit score. Prefers the user's quiz answers (prefs.js), else the original default.
+function personalScore(w, d) {
+  if (PREFS && PREFS.score) return PREFS.score(w, d);
+  const month = +d.slice(5, 7), warm = month >= 5 && month <= 9;
+  let s = 10; const why = [];
+  const take = (p, r) => { s -= p; why.push(r); };
+  if (w.rain > 5) take(4, "lots of rain or snow falling"); else if (w.rain > 0.5) take(1.5, "some rain or snow falling");
+  if (w.newSnow > 5) take(2, "fresh snowfall");
+  if (w.gust > 60) take(4, "very strong gusts"); else if (w.gust > 40) take(2, "windy");
+  if (w.cloud > 80) take(2, "cloudy, poor views likely"); else if (w.cloud > 50) take(1, "partly cloudy");
+  if (w.low < -10) take(2, "very cold");
+  if (warm && w.high >= 29) take(1, "very hot"); else if (warm && w.high < 15) take(1, "cool for summer");
+  return { value: Math.max(0, Math.round(s)), why };
+}
+
+const CAPS = { danger: 1, unknown: 4, elevated: 5, warn: 7, "": 10 };
+function overall(p, css) {
+  if (PREFS && PREFS.overall) return PREFS.overall(p, css);
+  const cap = CAPS[css] ?? 10, capped = p.value > cap;
+  return { value: Math.min(p.value, cap), capped, note: capped ? `Capped at ${cap} because of the safety rating.` : "" };
+}
+
+function paceMin() { return +prefsGet().pace || 13; }
+
+// Everything about one trail on one day.
+function rateDay(t, data, d) {
+  const i = data.daily.time.indexOf(d);
+  const w = i < 0 ? null : summarise(data, d);
+  if (!w) return null;
+  const snowSeason = snowSeasonFor(t, w, d);
+  const pace = paceMin() * (snowSeason ? 17 / 13 : 1);
+  const duration = t.km != null && t.gain != null ? pace * (t.km + t.gain / 100) : null;
+  const sunrise = minutesOfDay(data.daily.sunrise[i]), sunset = minutesOfDay(data.daily.sunset[i]);
+  const latest = duration != null ? sunset - BUFFER_MIN - duration : null;
+  const avy = avyAnswers[keyOf(t) + "|" + d] || "";
+  const risk = safety(t, w, snowSeason, latest != null ? latest - sunrise : null, avy);
+  const personal = personalScore(w, d);
+  const total = overall(personal, risk.css);
+  return { w, i, snowSeason, duration, sunrise, sunset, latest, avy, risk, personal, total };
+}
+
+// Used by the trail library to show badges for saved trails.
+async function rate(t, d) {
+  const data = await forecast(t);
+  const r = rateDay(t, data, d || date || data.daily.time[0]);
+  return r ? { score: r.total.value, safety: { label: r.risk.label, css: r.risk.css } } : null;
+}
+
+const ICONS = {
+  danger: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 1.5 21h21L12 2.5Z" fill="#fff"/><path d="M12 9v5.5" stroke="#b3261e" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.4" fill="#b3261e"/></svg>`,
+  warn: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#e8a317"/><path d="M12 6.5v7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17" r="1.4" fill="#fff"/></svg>`,
+  elevated: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#d9660f"/><path d="M12 6.5v7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17" r="1.4" fill="#fff"/></svg>`,
+  unknown: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#8a8470"/><path d="M9.3 9.2a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2.9-1.2 1.8v.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.3" fill="#fff"/></svg>`,
+  ok: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#4f7a43"/><path d="m7 12.3 3.3 3.2L17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+};
+const RING = { danger: "var(--red)", elevated: "var(--orange)", warn: "var(--amber)", unknown: "var(--grey)", "": "var(--green)" };
+
+function wxIcon(code, cloud, isDay = true) {
+  if (code >= 95) return "⛈️";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "🌨️";
+  if ([56, 57, 66, 67].includes(code)) return "🧊";
+  if (code >= 51) return "🌧️";
+  if (code >= 45) return "🌫️";
+  if (cloud > 80) return "☁️";
+  if (cloud > 40) return "⛅";
+  return "☀️";
+}
+
+function drawTrailBar() {
+  $("t-name").textContent = trail.name;
+  const bits = [trail.region, trail.km != null && `${trail.km} km`, trail.gain != null && `${trail.gain} m climb`, trail.elev != null && `high point ${trail.elev} m`].filter(Boolean);
+  $("t-meta").textContent = bits.join(" · ");
+}
+
+function drawDays() {
+  const days = dataNow.daily.time;
+  $("days").innerHTML = days.map((d, n) => {
+    const r = rateDay(trail, dataNow, d);
+    const dt = new Date(d + "T12:00");
+    const wd = n === 0 ? "Today" : dt.toLocaleDateString(undefined, { weekday: "short" });
+    const css = r ? (r.risk.css || "ok") : "unknown";
+    const short = !r ? "No data" : { danger: "High risk", elevated: "Elevated", warn: "Caution", unknown: "Check avy", ok: "No flags" }[css];
+    return `<button type="button" class="day ${css}" data-d="${d}" aria-pressed="${d === date}">
+      <span class="dw">${wd}</span><span class="dd">${dt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
+      <span class="dot"></span><span class="ds">${r ? r.total.value : "–"}</span><span class="dl">${short}</span></button>`;
+  }).join("");
+}
+
+function drawDetail() {
+  const out = $("out");
+  const r = rateDay(trail, dataNow, date);
+  if (!r) { out.className = "msg"; out.textContent = "The forecast is missing data for this day, so there is no rating. Try another day or reload."; return; }
+  out.className = "";
+  const { w, risk, personal, total, snowSeason, duration, latest, sunrise, sunset } = r;
+  const look = risk.css || "ok";
+  const month = +date.slice(5, 7);
+
+  const pack = ["Water and food", "Warm layer and rain shell", "Headlamp", "First aid kit", "Charged phone; tell someone your plan"];
+  if (snowSeason) pack.push("Microspikes (crampons and ice axe on steep snow)", "Gloves, hat, spare socks");
+  if (snowSeason && (trail.elev ?? 0) >= 900) pack.push("Avalanche beacon, probe and shovel, with training");
+  if (w.high >= 20 || (w.uv ?? 0) >= 6) pack.push("Extra water, sunscreen, sun hat");
+  if (month >= 6 && month <= 9) pack.push("Bug spray");
+
+  const stat = (k, v, n = "", cls = "") => `<div class="stat ${cls}"><span class="k">${k}</span><span class="v">${v}</span>${n ? `<span class="n">${n}</span>` : ""}</div>`;
+  const h = dataNow.hourly;
+  const hours = w.idx.map(i => {
+    const p = h.precipitation[i], code = h.weather_code?.[i] ?? 0;
+    return `<div class="hr ${code >= 95 ? "storm" : ""}"><div>${h.time[i].slice(11, 13)}</div><div class="ic">${wxIcon(code, h.cloud_cover[i])}</div>
+      <div class="tp">${Math.round(h.temperature_2m[i])}°</div><div class="bar"><span style="height:${Math.min(100, p * 25)}%"></span></div>
+      <div>${Math.round(h.wind_gusts_10m[i])}</div></div>`;
+  }).join("");
+
+  const avyBox = snowSeason && (trail.elev ?? 0) >= 900 ? `
+    <div class="avy"><p class="q">Avalanche rating for ${new Date(date + "T12:00").toLocaleDateString(undefined, { weekday: "long" })}</p>
+      <small>Look it up on <a href="https://avalanche.ca/map" target="_blank" rel="noopener">Avalanche Canada</a> and pick the worst of the three elevation ratings.</small>
+      <div class="seg" id="avy">${[["1", "1 Low"], ["2", "2 Moderate"], ["3", "3 Consid."], ["4", "4–5 High"]].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${r.avy === v}">${l}</button>`).join("")}</div>
+    </div>` : "";
+
+  out.innerHTML = `<div class="grid"><div>
+    <section class="card safety ${look}" role="status">
+      <div class="kicker">Safety · most important</div>
+      <div class="label">${ICONS[look]}<span>${risk.label}</span></div>
+      <ul>${risk.why.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      ${avyBox}
+    </section>
+    ${snowSeason && trail.note ? `<section class="card alert"><b>Snow-season warning.</b> ${esc(trail.note)}
+      ${(trail.elev ?? 0) >= 900 ? `<br>Check <a href="https://avalanche.ca/map" target="_blank" rel="noopener">Avalanche Canada</a> before going.` : ""}</section>` : ""}
+    <section class="card">
+      <h2>Your rating for this day</h2>
+      <div class="score-row">
+        <div class="ring" style="--p:${total.value * 10};--ring:${RING[risk.css]}"><div><div><b>${total.value}</b><small>of 10</small></div></div></div>
+        <p class="score-why"><b>How well the weather fits what you like</b>${personal.why.length ? ": " + personal.why.map(esc).join(", ") : ": looks like your kind of day"}.</p>
+      </div>
+      ${total.capped ? `<p class="cap">Weather alone would be ${personal.value}/10. ${esc(total.note || "Capped by the safety rating.")}</p>` : ""}
+    </section>
+    <section class="card"><h2>Hour by hour on the mountain</h2><div class="hours">${hours}</div>
+      <p class="score-why" style="margin-top:6px">Temperature, rain (blue bars) and gusts in km/h.</p></section>
+  </div><div>
+    <section class="card"><h2>Your day</h2><div class="stats">
+      ${duration == null ? stat("Your estimated time", "Unknown", "add distance and climb to this trail", "wide")
+        : stat("Your estimated time", hm(duration), snowSeason ? "slower snow or rough-trail pace" : `at your pace`, latest < sunrise ? "key wide" : "key")}
+      ${latest == null ? "" : latest < sunrise
+        ? `<div class="stat warn wide"><span class="k">Latest start</span><span class="v vmsg"><b>Not enough daylight.</b> Even leaving at sunrise you would not finish an hour before sunset.</span></div>`
+        : stat("Latest start", clock(latest), "to finish an hour before sunset", latest < sunrise + 60 ? "warn" : "key")}
+      ${stat("Sunrise", clock(sunrise))}${stat("Sunset", clock(sunset))}
+      ${stat("High point temperature", `${Math.round(w.low)} to ${Math.round(w.high)}°C`, w.feels != null ? `feels like up to ${Math.round(w.feels)}°C` : "", "wide")}
+      ${stat("Gusts", `${Math.round(w.gust)} km/h`)}${stat("Precipitation", `${w.rain.toFixed(1)} mm`, w.precipProb != null ? `up to ${w.precipProb}% chance` : "")}
+      ${stat("New snow", `${w.newSnow.toFixed(1)} cm`)}${stat("Cloud", `${Math.round(w.cloud)}%`)}
+      ${w.uv != null ? stat("UV index", Math.round(w.uv)) : ""}${stat("Thunderstorms", w.storm ? `${w.stormHours} h` : "None")}
+      ${stat("Modelled snow on the ground", `${Math.round(w.ground * 100)} cm`, "the real mountain can differ a lot", "wide")}
+    </div></section>
+    <section class="card"><h2>Pack</h2>
+      <ul class="pack">${pack.map(p => `<li><button type="button" aria-pressed="${packed.has(p)}">${p}</button></li>`).join("")}</ul></section>
+  </div></div>`;
+}
+
+async function load() {
+  drawTrailBar();
+  const out = $("out");
+  out.className = "msg"; out.textContent = "Loading forecast…";
+  const t = trail;
+  try { dataNow = await forecast(t); }
+  catch (e) { out.textContent = `Could not load the forecast (${e.message}). There is no rating without it. Check your connection and try again.`; $("days").innerHTML = ""; return; }
+  if (t !== trail) return;
+  if (!dataNow.daily.time.includes(date)) date = dataNow.daily.time[0];
+  drawDays(); drawDetail();
+}
+function drawTag() { const t = PREFS && PREFS.summary && PREFS.get && PREFS.get() ? PREFS.summary() : ""; $("tag").textContent = t ? "Your kind of day: " + t : "Safety first, then your kind of day"; }
+const redraw = () => { drawTag(); if (dataNow) { drawDays(); drawDetail(); } };
+
+function chooseTrail(t) {
+  trail = t; packed.clear();
+  try { localStorage.setItem("trailcast.trail", JSON.stringify(t)); } catch (e) {}
+  $("sheet").open && $("sheet").close();
+  load();
+}
+
+// Trail picker sheet: the full library if present, else the built-in list.
+let lib;
+function openSheet() {
+  const body = $("sheet-body");
+  if (LIB && LIB.mount) {
+    if (!lib) lib = LIB.mount(body, { rate, onOpen: chooseTrail, date });
+    else lib.setDate(date);
+  } else {
+    body.innerHTML = `<ul class="tlist">${TRAILS.map((t, n) => `<li><button type="button" data-n="${n}"><b>${esc(t.name)}</b><span>${esc(t.region || "")} · ${t.km} km · ${t.gain} m</span></button></li>`).join("")}</ul>`;
+  }
+  $("sheet").showModal();
+}
+$("pick").onclick = openSheet;
+$("sheet-close").onclick = () => $("sheet").close();
+$("sheet").addEventListener("click", e => {
+  if (e.target === $("sheet")) $("sheet").close();
+  const b = e.target.closest(".tlist button[data-n]");
+  if (b) chooseTrail(TRAILS[+b.dataset.n]);
+});
+
+$("days").addEventListener("click", e => {
+  const b = e.target.closest(".day"); if (!b) return;
+  date = b.dataset.d; packed.clear(); redraw(); play("choose");
+});
+$("out").addEventListener("click", e => {
+  const a = e.target.closest("#avy button");
+  if (a) {
+    const k = keyOf(trail) + "|" + date;
+    avyAnswers[k] = avyAnswers[k] === a.dataset.v ? "" : a.dataset.v;
+    redraw(); play("choose"); return;
+  }
+  const b = e.target.closest(".pack button"); if (!b) return;
+  const on = !packed.has(b.textContent);
+  on ? packed.add(b.textContent) : packed.delete(b.textContent);
+  b.setAttribute("aria-pressed", on);
+  play(on ? "check" : "uncheck");
+});
+
+// Sounds, generated with Web Audio.
+let audio, muted = false;
+try { muted = localStorage.getItem("muted") === "1"; } catch (e) {}
+function note(freq, at = 0, len = .12, vol = .18, to = freq) {
+  const start = audio.currentTime + at, osc = audio.createOscillator(), gain = audio.createGain();
+  osc.frequency.setValueAtTime(freq, start); osc.frequency.exponentialRampToValueAtTime(to, start + len);
+  gain.gain.setValueAtTime(.0001, start); gain.gain.exponentialRampToValueAtTime(vol, start + .008); gain.gain.exponentialRampToValueAtTime(.0001, start + len);
+  osc.connect(gain).connect(audio.destination); osc.start(start); osc.stop(start + len);
+}
+const SOUNDS = {
+  choose: () => { note(660, 0, .1); note(990, .07, .18); },
+  check: () => { note(523, 0, .12); note(659, .06, .12); note(1047, .12, .35, .16); },
+  uncheck: () => note(520, 0, .14, .16, 260)
+};
+function play(name) {
+  if (muted) return;
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); SOUNDS[name](); } catch (e) {}
+}
+function drawMute() { $("mute").textContent = muted ? "🔇" : "🔊"; $("mute").setAttribute("aria-label", muted ? "Turn sounds on" : "Turn sounds off"); }
+$("mute").onclick = () => { muted = !muted; try { localStorage.setItem("muted", muted ? "1" : "0"); } catch (e) {} drawMute(); play("choose"); };
+drawMute();
+
+$("prefs").onclick = () => { if (PREFS && PREFS.open) PREFS.open(); };
+if (!PREFS) $("prefs").hidden = true;
+if (PREFS && PREFS.onChange) PREFS.onChange(redraw);
+
+// Start: restore the last trail, run the first-time quiz if needed, then load.
+try { const saved = JSON.parse(localStorage.getItem("trailcast.trail")); if (saved && saved.lat != null) trail = TRAILS.find(t => keyOf(t) === keyOf(saved)) || saved; } catch (e) {}
+trail = trail || TRAILS[0];
+if (PREFS && PREFS.init) PREFS.init(() => { drawTag(); load(); }); else load();
+
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
