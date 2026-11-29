@@ -247,6 +247,55 @@
   footer { font-size: 13px; color: var(--muted); padding: 4px 4px 0; }
   footer b { color: var(--ink); }
   @media (min-width: 600px) { .wrap { padding-top: 26px; } h1 { font-size: 30px; } }
+
+  /* Mobile-first refinements */
+  .tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  header > div { min-width: 0; flex: 1; }
+  header .spacer { display: none; }
+  .sticky { position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: calc(6px + env(safe-area-inset-top)) 16px 2px;
+    background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .trailcard { padding: 12px 14px; margin-bottom: 10px; }
+  .days { margin-bottom: 8px; }
+  details.more summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px;
+    font-weight: 700; font-size: 14px; color: var(--green-dark); -webkit-tap-highlight-color: transparent; }
+  details.more summary::-webkit-details-marker { display: none; }
+  details.more summary::after { content: "▾"; margin-left: auto; transition: transform .2s; }
+  details.more[open] summary::after { transform: rotate(180deg); }
+  details.more > .stats { margin-top: 4px; }
+  .stats + details.more { margin-top: 6px; }
+  .pack-d summary h2 { color: var(--muted); }
+  .pack-d .cnt { font-size: 13px; color: var(--muted); font-weight: 600; }
+  @media (max-width: 599px) {
+    body { font-size: 15.5px; }
+    .wrap { padding-left: 12px; padding-right: 12px; }
+    .sticky { margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+    header { margin: 0 0 8px; gap: 10px; }
+    header .logo { width: 38px; height: 38px; }
+    h1 { font-size: 22px; }
+    .icon-btn { width: 40px; height: 40px; }
+    .card { padding: 14px; border-radius: 18px; margin-bottom: 10px; }
+    .trailbar .t-name { font-size: 18px; }
+    .trailbar .t-meta { font-size: 13px; }
+    .trailbar .chev { padding: 8px 10px; }
+    .days { grid-auto-columns: 64px; gap: 6px; margin: 0 -12px 8px; padding: 2px 12px 4px; }
+    .day { padding: 7px 4px 8px; border-radius: 14px; }
+    .day .dd { font-size: 12px; }
+    .day .ds { font-size: 18px; }
+    .day .dl { font-size: 10px; }
+    .safety { padding: 16px 14px 14px; }
+    .safety .label { font-size: 25px; }
+    .safety .label svg { width: 28px; height: 28px; }
+    .seg { grid-template-columns: 1fr 1fr; }
+    .seg button { padding: 11px 4px; font-size: 14px; }
+    .alert { font-size: 14.5px; }
+    .ring { width: 88px; height: 88px; } .ring > div { width: 70px; height: 70px; } .ring b { font-size: 30px; }
+    .score-row { gap: 14px; }
+    .stats { gap: 8px; }
+    .stat { padding: 9px 11px; }
+    .stat .v { font-size: 19px; }
+    dialog#sheet { max-height: 94vh; height: 94vh; }
+    footer { font-size: 12px; }
+  }
 </style>
 </head>
 <body>
@@ -272,7 +321,8 @@
   <button type="button" class="icon-btn" id="mute"></button>
 </header>
 
-<section class="card">
+<div class="sticky">
+<section class="card trailcard">
   <button type="button" class="trailbar" id="pick" style="border:0;background:none;padding:0">
     <div><div class="t-name" id="t-name">Pick a trail</div><div class="t-meta" id="t-meta"></div></div>
     <span class="chev">Change ▾</span>
@@ -280,6 +330,7 @@
 </section>
 
 <div class="days" id="days" role="group" aria-label="Choose a day"></div>
+</div>
 
 <div id="out" class="msg">Loading forecast…</div>
 
@@ -301,107 +352,87 @@ The safety rating only knows the forecast, daylight and your avalanche answer, a
      init(onReady)        show the quiz on first launch, then onReady(prefs); runs onReady at once if already answered
      open()               re-take the quiz
      onChange(cb)         cb(prefs) after every save
-     get()                saved prefs, or null: {temp[], wind, rain, views, snow, crowds, time, pace (min per unit), avyTrained}
+     get()                saved prefs, or null: {views, temp, rain, length, picky, pace (min per unit)}
      hours()              {from, to} hours of the day to summarise
      summary()            short text, e.g. "Mild 10–18°C · breeze OK · dry only"
-     score(w, date)       personal 0–10 {value, why[]}; w = {high, low, rain, newSnow, gust, cloud}
+     score(w, date)       personal 0–10 {value, why[]}; w = {high, low, rain, gust, cloud, storm?, duration? (min)}
      overall(personal, safetyCss)  safety caps the score: {value, cap, capped, note}
    Safety always wins: overall() can only lower a score, never raise it. */
 (function () {
-  const KEY = "trailcast.prefs.v1";
+  const KEY = "trailcast.prefs.v2";
 
   const TEMPS = [
-    { id: "cold", icon: "❄️", label: "Crisp", hint: "below 0°C", lo: -8, hi: 0 },
-    { id: "cool", icon: "🧥", label: "Cool", hint: "0 to 10°C", lo: 0, hi: 10 },
-    { id: "mild", icon: "🌤️", label: "Mild", hint: "10 to 18°C", lo: 10, hi: 18 },
-    { id: "warm", icon: "☀️", label: "Warm", hint: "18 to 25°C", lo: 18, hi: 25 },
-    { id: "hot", icon: "🔥", label: "Hot", hint: "25°C and up", lo: 25, hi: 32 }
+    { id: "cool", icon: "🧥", label: "Cool", hint: "about 0 to 10°C", lo: 0, hi: 10 },
+    { id: "mild", icon: "🌤️", label: "Mild", hint: "about 8 to 18°C", lo: 8, hi: 18 },
+    { id: "warm", icon: "☀️", label: "Warm", hint: "about 16 to 26°C", lo: 16, hi: 26 },
+    { id: "any", icon: "🌡️", label: "Any temperature", hint: "hot or cold, I'm good", lo: -10, hi: 30 }
   ];
 
   const QUESTIONS = [
-    { key: "temp", multi: true, title: "What temperature feels best on the trail?",
-      sub: "Pick one or more. We use the temperature up high, near the summit.", options: TEMPS },
-    { key: "wind", title: "How do you feel about wind?", sub: "Gusts are measured near the summit.", options: [
-      { id: 25, icon: "🍃", label: "Calm only", hint: "gusts under 25 km/h" },
-      { id: 40, icon: "🌬️", label: "A breeze is fine", hint: "up to 40 km/h" },
-      { id: 60, icon: "💨", label: "Wind doesn't bother me", hint: "up to 60 km/h" }] },
-    { key: "rain", title: "And rain?", sub: "Total rain or wet snow over your hiking hours.", options: [
-      { id: 0.5, icon: "🌞", label: "Dry only", hint: "no rain" },
-      { id: 3, icon: "🌦️", label: "A light shower is OK", hint: "up to 3 mm" },
-      { id: 10, icon: "🌧️", label: "Rain doesn't stop me", hint: "up to 10 mm" }] },
-    { key: "views", title: "How much do views matter?", sub: "Clouds can hide the summit view.", options: [
-      { id: 2, icon: "🏔️", label: "Views are the point", hint: "clear skies matter a lot" },
-      { id: 1, icon: "⛅", label: "Nice to have", hint: "some cloud is fine" },
-      { id: 0, icon: "🌫️", label: "I'm here for the walk", hint: "cloud doesn't matter" }] },
-    { key: "snow", title: "Snow on the trail?", sub: "This changes your score only. Snow safety is always checked separately.", options: [
-      { id: "avoid", icon: "🥾", label: "Avoid snow", hint: "dry trails please" },
-      { id: "ok", icon: "🌨️", label: "A little is fun", hint: "light fresh snow is fine" },
-      { id: "love", icon: "⛄", label: "Snow days are the best", hint: "fresh snow is a bonus" }] },
-    { key: "crowds", title: "Busy trails or quiet ones?", sub: "We guess crowds from the day of the week.", options: [
-      { id: "quiet", icon: "🤫", label: "Quiet, please", hint: "weekends score a bit lower" },
-      { id: "any", icon: "👋", label: "I don't mind people", hint: "no change" }] },
-    { key: "time", title: "When do you like to be out?", sub: "We rate the weather for these hours.", options: [
-      { id: "early", icon: "🌅", label: "Early start", hint: "6 am to 1 pm", from: 6, to: 13 },
-      { id: "midday", icon: "🕛", label: "Middle of the day", hint: "9 am to 4 pm", from: 9, to: 16 },
-      { id: "late", icon: "🌇", label: "Afternoon", hint: "noon to 6 pm", from: 12, to: 18 },
-      { id: "any", icon: "🕗", label: "Flexible", hint: "8 am to 5 pm", from: 8, to: 17 }] },
+    { key: "views", title: "Do you like cloudy weather?", sub: "Clouds can hide the view from the top.", options: [
+      { id: 2, icon: "☀️", label: "I want blue sky", hint: "clear days score highest" },
+      { id: 1, icon: "⛅", label: "A few clouds are fine", hint: "full cloud costs a little" },
+      { id: 0, icon: "☁️", label: "Clouds don't bother me", hint: "cloud doesn't change the score" }] },
+    { key: "temp", title: "What temperature do you like?", sub: "Measured up high, near the top of the trail.", options: TEMPS },
+    { key: "rain", title: "Are you OK hiking in rain?", sub: "Rain or wet snow during your hike.", options: [
+      { id: 0.5, icon: "🌞", label: "Dry days only", hint: "any rain lowers the score" },
+      { id: 3, icon: "🌦️", label: "A light shower is OK", hint: "steady rain lowers the score" },
+      { id: 10, icon: "🌧️", label: "Rain doesn't stop me", hint: "only heavy rain counts" }] },
+    { key: "length", title: "How long do you like your hikes to be?", sub: "Based on your pace and each trail's distance and climb.", options: [
+      { id: "short", icon: "🥾", label: "Short", hint: "under 3 hours" },
+      { id: "half", icon: "🎒", label: "Half day", hint: "about 2 to 5 hours" },
+      { id: "long", icon: "🏔️", label: "Full day", hint: "4 hours or more" },
+      { id: "any", icon: "🔁", label: "Any length", hint: "all of them" }] },
+    { key: "picky", title: "How good do you want the conditions?", sub: "How strict the score is about weather you don't like.", options: [
+      { id: 1.4, icon: "💎", label: "Only great days", hint: "small things lower the score" },
+      { id: 1, icon: "👍", label: "Good is good enough", hint: "a normal amount" },
+      { id: 0.6, icon: "💪", label: "I'll go in most weather", hint: "only big things lower the score" }] },
     { key: "pace", title: "How fast do you usually hike?", sub: "Used to estimate your time and latest safe start.", options: [
       { id: 17, icon: "🐢", label: "Relaxed", hint: "lots of breaks and photos" },
       { id: 13, icon: "🚶", label: "Steady", hint: "a typical hiker's pace" },
-      { id: 10, icon: "🏃", label: "Fast", hint: "I move quickly uphill" }] },
-    { key: "avyTrained", title: "Have you taken avalanche training?", sub: "For example AST 1. This never makes a risky day look safe; it only changes the advice you see.", options: [
-      { id: true, icon: "🎓", label: "Yes, I'm trained", hint: "and I carry beacon, probe, shovel" },
-      { id: false, icon: "🙋", label: "Not yet", hint: "we'll steer you away from avalanche terrain" }] }
+      { id: 10, icon: "🏃", label: "Fast", hint: "I move quickly uphill" }] }
   ];
 
-  const DEFAULTS = { temp: ["mild", "warm"], wind: 40, rain: 3, views: 1, snow: "ok", crowds: "any", time: "any", pace: 13, avyTrained: false };
+  const DEFAULTS = { views: 1, temp: "any", rain: 3, length: "any", picky: 1, pace: 13 };
+  const WIND = { 1.4: 30, 1: 45, 0.6: 60 }; // gusts (km/h) before the score drops
 
   let prefs = load();
   const listeners = [];
 
   function load() {
-    try { const p = JSON.parse(localStorage.getItem(KEY)); return p && p.v === 1 ? p : null; } catch (e) { return null; }
+    try { const p = JSON.parse(localStorage.getItem(KEY)); return p && p.v === 2 ? p : null; } catch (e) { return null; }
   }
   function save(p) {
-    prefs = Object.assign({ v: 1, saved: new Date().toISOString() }, p);
+    prefs = Object.assign({ v: 2, saved: new Date().toISOString() }, p);
     try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) {} // private mode: works for this visit
     listeners.forEach(cb => { try { cb(prefs); } catch (e) { console.error(e); } });
   }
   const cur = () => Object.assign({}, DEFAULTS, prefs || {});
   const opt = (key, id) => QUESTIONS.find(q => q.key === key).options.find(o => o.id === id);
 
-  function tempRange(p) {
-    const picked = TEMPS.filter(t => p.temp.includes(t.id));
-    const list = picked.length ? picked : TEMPS.filter(t => DEFAULTS.temp.includes(t.id));
-    return [Math.min(...list.map(t => t.lo)), Math.max(...list.map(t => t.hi))];
-  }
-
-  function hours() { const o = opt("time", cur().time) || opt("time", "any"); return { from: o.from, to: o.to }; }
+  function hours() { return { from: 8, to: 17 }; }
 
   function summary() {
-    const p = cur(), [lo, hi] = tempRange(p);
-    return [
-      `${lo}–${hi}°C`,
-      (opt("wind", p.wind) || {}).label,
-      (opt("rain", p.rain) || {}).label,
-      (opt("time", p.time) || {}).label
-    ].filter(Boolean).join(" · ");
+    const p = cur();
+    return [(opt("temp", p.temp) || {}).label, (opt("views", p.views) || {}).label, (opt("length", p.length) || {}).label + (p.length === "any" ? "" : " hikes")]
+      .filter(Boolean).join(" · ");
   }
 
   // Personal weather score. Starts at 10 and takes points off for what this person dislikes.
+  // w.duration (minutes, optional) is the estimated hike time for the trail.
   function score(w, date) {
-    const p = cur();
+    const p = cur(), k = p.picky;
     let s = 10;
     const why = [];
-    const take = (pts, reason) => { if (pts > 0.05) { s -= pts; why.push(reason); } };
+    const take = (pts, reason) => { pts *= k; if (pts > 0.05) { s -= pts; why.push(reason); } };
 
-    const [lo, hi] = tempRange(p);
+    const t = opt("temp", p.temp) || TEMPS[3];
     const mid = (w.low + w.high) / 2;
-    if (mid < lo) take(Math.min(3, (lo - mid) / 3 + 0.5), `colder than you like (${Math.round(mid)}°C)`);
-    else if (mid > hi) take(Math.min(3, (mid - hi) / 3 + 0.5), `warmer than you like (${Math.round(mid)}°C)`);
-    if (w.low < -10 && lo > -8) take(1, "bitterly cold");
+    if (mid < t.lo) take(Math.min(3, (t.lo - mid) / 3 + 0.5), `colder than you like (${Math.round(mid)}°C)`);
+    else if (mid > t.hi) take(Math.min(3, (mid - t.hi) / 3 + 0.5), `warmer than you like (${Math.round(mid)}°C)`);
 
-    if (w.gust > p.wind) take(Math.min(3, 1 + (w.gust - p.wind) / 10), `windier than you like (${Math.round(w.gust)} km/h gusts)`);
+    const wind = WIND[k] ?? 45;
+    if (w.gust > wind) take(Math.min(3, 1 + (w.gust - wind) / 10), `windy (${Math.round(w.gust)} km/h gusts)`);
 
     if (w.rain > p.rain) take(Math.min(4, 1 + (w.rain - p.rain) / 3), `wetter than you like (${w.rain.toFixed(1)} mm)`);
 
@@ -410,17 +441,15 @@ The safety rating only knows the forecast, daylight and your avalanche answer, a
       else if (w.cloud > 50) take(0.75 * p.views, "partly cloudy");
     }
 
-    if (p.snow === "avoid") {
-      if (w.newSnow > 5) take(3, "fresh snow on the trail");
-      else if (w.newSnow > 1) take(1.5, "a little fresh snow");
-    } else if (p.snow === "ok" && w.newSnow > 10) take(1, "a lot of fresh snow");
-    else if (p.snow === "love" && w.newSnow > 2 && s < 10) { s = Math.min(10, s + 1); why.push("fresh snow, your favourite"); }
-
     if (w.storm > 0.3) take(2, "thunderstorms possible");
 
-    if (p.crowds === "quiet" && date) {
-      const dow = new Date(date + "T12:00").getDay();
-      if (dow === 0 || dow === 6) take(1, "weekend, expect crowds");
+    const d = w.duration;
+    if (d != null) {
+      const h = d / 60, hrs = `${h.toFixed(1)} h`;
+      if (p.length === "short" && h > 3) take(Math.min(3, (h - 3) / 1.5 + 0.5), `longer than you like (${hrs})`);
+      if (p.length === "half" && h > 5) take(Math.min(3, (h - 5) / 1.5 + 0.5), `longer than you like (${hrs})`);
+      if (p.length === "half" && h < 2) take(1, `shorter than you like (${hrs})`);
+      if (p.length === "long" && h < 4) take(Math.min(2, (4 - h) / 1.5 + 0.5), `shorter than you like (${hrs})`);
     }
 
     return { value: Math.max(0, Math.min(10, Math.round(s))), why };
@@ -555,7 +584,7 @@ The safety rating only knows the forecast, daylight and your avalanche answer, a
         const v = draft[q.key];
         return q.multi ? q.options.filter(o => v.includes(o.id)).map(o => o.label).join(", ") : (q.options.find(o => o.id === v) || {}).label;
       };
-      const names = { temp: "Temperature", wind: "Wind", rain: "Rain", views: "Views", snow: "Snow", crowds: "Crowds", time: "Time of day", pace: "Pace", avyTrained: "Avalanche training" };
+      const names = { views: "Clouds", temp: "Temperature", rain: "Rain", length: "Hike length", picky: "Conditions", pace: "Pace" };
       body = `<h2 class="tp-h" tabindex="-1">Your ideal day</h2>
         <p class="tp-sub">Here's what we'll score against. Tap Change to fix anything.</p>
         <ul class="tp-sum">${QUESTIONS.map((q, i) => `<li><span>${names[q.key]}</span><b>${esc(label(q))}<button type="button" data-go="${i + 1}" aria-label="Change ${names[q.key]}">Change</button></b></li>`).join("")}</ul>
@@ -603,7 +632,7 @@ The safety rating only knows the forecast, daylight and your avalanche answer, a
   function open(startAt) {
     if (el) return;
     lastFocus = document.activeElement;
-    draft = prefs ? Object.assign({}, cur(), { temp: [...cur().temp] }) : { temp: [] };
+    draft = prefs ? Object.assign({}, cur()) : {};
     if (prefs) draft._review = true;
     step = startAt ?? (prefs ? total - 1 : 0);
     mount(); render();
@@ -1046,7 +1075,6 @@ function snowSeasonFor(t, w, d) {
 // Safety. It only knows the forecast, daylight and your avalanche answer, so the best result is "no big red flags", never "safe".
 function safety(t, w, snowSeason, spare, avy) {
   const high = [], caution = [];
-  const trained = !!prefsGet().avyTrained;
   if (w.storm) high.push(`thunderstorms forecast (${w.stormHours} h): lightning on ridges and summits`);
   if (w.freezingRain) high.push("freezing rain: glare ice on the trail");
   if (w.gust > 60) high.push(`very strong gusts (${Math.round(w.gust)} km/h)`); else if (w.gust > 40) caution.push("windy, gusts may knock you off balance on ridges");
@@ -1061,7 +1089,7 @@ function safety(t, w, snowSeason, spare, avy) {
   if (spare == null) {} else if (spare < 0) high.push("not enough daylight for your pace"); else if (spare < 60) caution.push("very little spare daylight");
   if (snowSeason) {
     if (+avy >= 3) high.push("avalanche danger is considerable or worse");
-    else if (avy === "2") caution.unshift(trained ? "moderate avalanche danger" : "moderate avalanche danger, and you said you have no avalanche training");
+    else if (avy === "2") caution.unshift("moderate avalanche danger: only go with avalanche training and gear");
     else if (avy === "1") caution.unshift("low avalanche danger, which is not zero");
     if (t.cornices) caution.push("cornices near the summit: stay well back from the edge, even on low days");
   }
@@ -1108,7 +1136,7 @@ function rateDay(t, data, d) {
   const latest = duration != null ? sunset - BUFFER_MIN - duration : null;
   const avy = avyAnswers[keyOf(t) + "|" + d] || "";
   const risk = safety(t, w, snowSeason, latest != null ? latest - sunrise : null, avy);
-  const personal = personalScore(w, d);
+  const personal = personalScore(Object.assign({}, w, { duration }), d);
   const total = overall(personal, risk.css);
   return { w, i, snowSeason, duration, sunrise, sunset, latest, avy, risk, personal, total };
 }
@@ -1160,11 +1188,13 @@ function drawDays() {
   }).join("");
 }
 
+let packOpen = false;
 function drawDetail() {
   const out = $("out");
   const r = rateDay(trail, dataNow, date);
   if (!r) { out.className = "msg"; out.textContent = "The forecast is missing data for this day, so there is no rating. Try another day or reload."; return; }
   out.className = "";
+  const po = out.querySelector(".pack-d"); if (po) packOpen = po.open;
   const { w, risk, personal, total, snowSeason, duration, latest, sunrise, sunset } = r;
   const look = risk.css || "ok";
   const month = +date.slice(5, 7);
@@ -1218,14 +1248,15 @@ function drawDetail() {
         : stat("Latest start", clock(latest), "to finish an hour before sunset", latest < sunrise + 60 ? "warn" : "key")}
       ${stat("Sunrise", clock(sunrise))}${stat("Sunset", clock(sunset))}
       ${stat("High point temperature", `${Math.round(w.low)} to ${Math.round(w.high)}°C`, w.feels != null ? `feels like up to ${Math.round(w.feels)}°C` : "", "wide")}
-      ${stat("Gusts", `${Math.round(w.gust)} km/h`)}${stat("Precipitation", `${w.rain.toFixed(1)} mm`, w.precipProb != null ? `up to ${w.precipProb}% chance` : "")}
+      </div><details class="more"><summary>More weather details</summary><div class="stats">${stat("Gusts", `${Math.round(w.gust)} km/h`)}${stat("Precipitation", `${w.rain.toFixed(1)} mm`, w.precipProb != null ? `up to ${w.precipProb}% chance` : "")}
       ${stat("New snow", `${w.newSnow.toFixed(1)} cm`)}${stat("Cloud", `${Math.round(w.cloud)}%`)}
       ${w.uv != null ? stat("UV index", Math.round(w.uv)) : ""}${stat("Thunderstorms", w.storm ? `${w.stormHours} h` : "None")}
       ${stat("Modelled snow on the ground", `${Math.round(w.ground * 100)} cm`, "the real mountain can differ a lot", "wide")}
-    </div></section>
-    <section class="card"><h2>Pack</h2>
-      <ul class="pack">${pack.map(p => `<li><button type="button" aria-pressed="${packed.has(p)}">${p}</button></li>`).join("")}</ul></section>
+    </div></details></section>
+    <section class="card"><details class="more pack-d"><summary><h2 style="display:inline;margin:0">Pack list</h2> <span class="cnt">${packed.size}/${pack.length}</span></summary>
+      <ul class="pack">${pack.map(p => `<li><button type="button" aria-pressed="${packed.has(p)}">${p}</button></li>`).join("")}</ul></details></section>
   </div></div>`;
+  if (packOpen) out.querySelector(".pack-d").open = true;
 }
 
 async function load() {
